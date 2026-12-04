@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { compareExamLabels } from "@/lib/examMonth";
 import Link from "next/link";
 
 export default function StudentGichulPassageList() {
@@ -230,7 +231,7 @@ export default function StudentGichulPassageList() {
         <div className="space-y-6">
           {years.map((year) => {
             const yearPassages = groupedPassages[year];
-            const types = Object.keys(yearPassages).sort();
+            const types = Object.keys(yearPassages).sort(compareExamLabels);
             const isYearExpanded = expandedYears.has(year);
             
             return (

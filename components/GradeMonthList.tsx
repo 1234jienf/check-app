@@ -1,13 +1,9 @@
 import { useId, type ReactNode } from "react";
 
+import { monthFromLabel } from "@/lib/examMonth";
 import { workGrade, type WorkGrade, type WorkPassage } from "@/lib/workGrade";
 
 const grid = "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3";
-
-function examMonth(text?: string | null) {
-  const match = text?.match(/(?:^|[^\d])(0?[1-9]|1[0-2])\s*월/);
-  return match ? Number(match[1]) : 0;
-}
 
 function firstQuestion(passage: WorkPassage) {
   const match = passage.source?.match(/(\d+)\s*[~～–-]\s*\d+\s*번/);
@@ -33,7 +29,7 @@ export default function GradeMonthList<T extends WorkPassage>({
     }
     const months = grades.get(grade) ?? new Map<number, T[]>();
     grades.set(grade, months);
-    const month = examMonth(passage.source) || examMonth(passage.exam_type);
+    const month = monthFromLabel(passage.source) || monthFromLabel(passage.exam_type);
     const group = months.get(month);
     if (group) group.push(passage);
     else months.set(month, [passage]);

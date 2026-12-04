@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { compareExamLabels, monthFromLabel } from "@/lib/examMonth";
 import Link from "next/link";
 
 export default function GichulPassageList() {
@@ -141,46 +142,11 @@ export default function GichulPassageList() {
     return { textbook: "기타", chapter: null };
   };
 
-  // source에서 월 추출하는 함수
-  const extractMonth = (source: string | null): number => {
-    if (!source || typeof source !== 'string') return 0;
-    
-    // "2025년 10월 모의고사" 형식에서 월 추출
-    // 패턴 1: "2025년 10월" 또는 "2025년10월" 형식 (가장 일반적)
-    let match = source.match(/(\d{4})년\s*(\d{1,2})월/);
-    if (match && match[2]) {
-      const month = parseInt(match[2], 10);
-      if (!isNaN(month) && month >= 1 && month <= 12) {
-        return month;
-      }
-    }
-    
-    // 패턴 2: "10월 모의고사" 또는 "10월 모의평가" 형식
-    match = source.match(/(\d{1,2})월\s*모의(고사|평가)/);
-    if (match && match[1]) {
-      const month = parseInt(match[1], 10);
-      if (!isNaN(month) && month >= 1 && month <= 12) {
-        return month;
-      }
-    }
-    
-    // 패턴 3: 단순 "10월" 형식
-    match = source.match(/(\d{1,2})월/);
-    if (match && match[1]) {
-      const month = parseInt(match[1], 10);
-      if (!isNaN(month) && month >= 1 && month <= 12) {
-        return month;
-      }
-    }
-    
-    return 0;
-  };
-
   // 년도별, 타입별, 월별로 그룹화
   const groupedPassages = filteredPassages.reduce((acc: any, passage: any) => {
     const year = passage.year || 0;
     const type = passage.exam_type || "기타";
-    const month = extractMonth(passage.source);
+    const month = monthFromLabel(passage.source);
     
     if (!acc[year]) acc[year] = {};
     if (!acc[year][type]) acc[year][type] = {};
@@ -505,24 +471,7 @@ export default function GichulPassageList() {
         <div className="space-y-6">
           {years.map((year) => {
             const yearPassages = groupedPassages[year];
-            // 타입 이름에서 월을 추출해서 숫자 순서로 정렬
-            const types = Object.keys(yearPassages).sort((a, b) => {
-              // 타입 이름이 "10월", "4월", "6월" 형식인 경우 월 숫자로 정렬
-              const extractMonthFromType = (typeName: string): number => {
-                const match = typeName.match(/(\d{1,2})월/);
-                if (match && match[1]) {
-                  const month = parseInt(match[1], 10);
-                  if (!isNaN(month) && month >= 1 && month <= 12) {
-                    return month;
-                  }
-                }
-                return 999; // 월이 없으면 뒤로
-              };
-              
-              const monthA = extractMonthFromType(a);
-              const monthB = extractMonthFromType(b);
-              return monthA - monthB; // 오름차순 정렬
-            });
+            const types = Object.keys(yearPassages).sort(compareExamLabels);
             const isYearExpanded = expandedYears.has(year);
             
             return (

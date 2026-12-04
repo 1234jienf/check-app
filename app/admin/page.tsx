@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { compareStudentPassages } from "@/lib/examMonth";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -237,7 +238,7 @@ export default function AdminPage() {
       if (passageIds.length > 0) {
         const { data: passagesData } = await supabase
           .from("passages")
-          .select("id, title, category, year, source, subject")
+          .select("id, title, category, year, exam_type, source, subject")
           .in("id", passageIds);
         
         // passages 맵 생성
@@ -288,51 +289,7 @@ export default function AdminPage() {
           // 디버깅: 학생별 카테고리별 지문 개수 확인
           console.log(`Student ${student.name}: Categories -`, Object.keys(grouped).map(cat => `${cat} (${grouped[cat].length}개)`).join(', '));
 
-          // 각 카테고리별로 지문 정렬 (연도와 월 기준)
-          Object.keys(grouped).forEach((category) => {
-            grouped[category].sort((a: any, b: any) => {
-              // 연도 추출
-              const yearA = a.year ? parseInt(a.year.toString().substring(0, 4)) : 0;
-              const yearB = b.year ? parseInt(b.year.toString().substring(0, 4)) : 0;
-              
-              if (yearA !== yearB) {
-                return yearB - yearA; // 최신 연도가 먼저
-              }
-              
-              // source에서 월 추출 (예: "2021년 6월 모의고사" -> 6)
-              const getMonth = (source: string | null): number => {
-                if (!source) return 0;
-                const monthMatch = source.match(/(\d+)월/);
-                if (monthMatch) {
-                  return parseInt(monthMatch[1]);
-                }
-                // "10월" 같은 경우도 처리
-                const monthNames: Record<string, number> = {
-                  '1월': 1, '2월': 2, '3월': 3, '4월': 4, '5월': 5, '6월': 6,
-                  '7월': 7, '8월': 8, '9월': 9, '10월': 10, '11월': 11, '12월': 12
-                };
-                for (const [key, value] of Object.entries(monthNames)) {
-                  if (source.includes(key)) {
-                    return value;
-                  }
-                }
-                return 0;
-              };
-              
-              const monthA = getMonth(a.source);
-              const monthB = getMonth(b.source);
-              
-              // 월이 같으면 source 문자열로 정렬
-              if (monthA !== monthB) {
-                return monthB - monthA; // 큰 월이 먼저 (10월이 4월보다 먼저)
-              }
-              
-              // source 문자열로 정렬
-              const sourceA = a.source || "";
-              const sourceB = b.source || "";
-              return sourceB.localeCompare(sourceA);
-            });
-          });
+          Object.values(grouped).forEach(passages => passages.sort(compareStudentPassages));
 
           allStudentPassages[student.id] = grouped;
 
@@ -420,7 +377,7 @@ export default function AdminPage() {
       // passages 정보 별도로 조회
       const { data: passagesData } = await supabase
         .from("passages")
-        .select("id, title, category, year, source, subject")
+        .select("id, title, category, year, exam_type, source, subject")
         .in("id", passageIds);
       
       // passages 맵 생성
@@ -462,6 +419,7 @@ export default function AdminPage() {
         grouped[category].push(passage);
       });
 
+      Object.values(grouped).forEach(passages => passages.sort(compareStudentPassages));
       setStudentPassages((prev) => ({ ...prev, [studentId]: grouped }));
 
       // 지문별 체크포인트 그룹화
@@ -1395,49 +1353,7 @@ export default function AdminPage() {
                           </div>
                           {isExpanded && (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {(() => {
-                              // 지문 정렬 (연도와 월 기준)
-                              const sortedPassages = [...passages].sort((a: any, b: any) => {
-                                // 연도 추출
-                                const yearA = a.year ? parseInt(a.year.toString().substring(0, 4)) : 0;
-                                const yearB = b.year ? parseInt(b.year.toString().substring(0, 4)) : 0;
-                                
-                                if (yearA !== yearB) {
-                                  return yearB - yearA; // 최신 연도가 먼저
-                                }
-                                
-                                // source에서 월 추출
-                                const getMonth = (source: string | null): number => {
-                                  if (!source) return 0;
-                                  const monthMatch = source.match(/(\d+)월/);
-                                  if (monthMatch) {
-                                    return parseInt(monthMatch[1]);
-                                  }
-                                  const monthNames: Record<string, number> = {
-                                    '1월': 1, '2월': 2, '3월': 3, '4월': 4, '5월': 5, '6월': 6,
-                                    '7월': 7, '8월': 8, '9월': 9, '10월': 10, '11월': 11, '12월': 12
-                                  };
-                                  for (const [key, value] of Object.entries(monthNames)) {
-                                    if (source.includes(key)) {
-                                      return value;
-                                    }
-                                  }
-                                  return 0;
-                                };
-                                
-                                const monthA = getMonth(a.source);
-                                const monthB = getMonth(b.source);
-                                
-                                if (monthA !== monthB) {
-                                  return monthB - monthA; // 큰 월이 먼저 (10월이 4월보다 먼저)
-                                }
-                                
-                                const sourceA = a.source || "";
-                                const sourceB = b.source || "";
-                                return sourceB.localeCompare(sourceA);
-                              });
-                              
-                              return sortedPassages.map((passage: any) => {
+                            {passages.map((passage: any) => {
                               const checkpoints = studentCheckpoints[selectedStudentId]?.[passage.id] || [];
                               
                               // 모든 체크포인트를 문단별로 그룹화 (마지막 attempt만이 아닌 모든 체크포인트)
@@ -1539,7 +1455,7 @@ export default function AdminPage() {
                                   })()}
                                 </Link>
                               );
-                            })})()}
+                            })}
                           </div>
                           )}
                         </div>
@@ -1595,47 +1511,6 @@ export default function AdminPage() {
                             {Object.entries(studentPassageData).map(([category, passages]: [string, any[]]) => {
                               const isExpanded = expandedCategories[`${student.id}-${category}`] !== false;
                               
-                              // 지문 정렬 (연도와 월 기준)
-                              const sortedPassages = [...passages].sort((a: any, b: any) => {
-                                // 연도 추출
-                                const yearA = a.year ? parseInt(a.year.toString().substring(0, 4)) : 0;
-                                const yearB = b.year ? parseInt(b.year.toString().substring(0, 4)) : 0;
-                                
-                                if (yearA !== yearB) {
-                                  return yearB - yearA; // 최신 연도가 먼저
-                                }
-                                
-                                // source에서 월 추출
-                                const getMonth = (source: string | null): number => {
-                                  if (!source) return 0;
-                                  const monthMatch = source.match(/(\d+)월/);
-                                  if (monthMatch) {
-                                    return parseInt(monthMatch[1]);
-                                  }
-                                  const monthNames: Record<string, number> = {
-                                    '1월': 1, '2월': 2, '3월': 3, '4월': 4, '5월': 5, '6월': 6,
-                                    '7월': 7, '8월': 8, '9월': 9, '10월': 10, '11월': 11, '12월': 12
-                                  };
-                                  for (const [key, value] of Object.entries(monthNames)) {
-                                    if (source.includes(key)) {
-                                      return value;
-                                    }
-                                  }
-                                  return 0;
-                                };
-                                
-                                const monthA = getMonth(a.source);
-                                const monthB = getMonth(b.source);
-                                
-                                if (monthA !== monthB) {
-                                  return monthB - monthA; // 큰 월이 먼저 (10월이 4월보다 먼저)
-                                }
-                                
-                                const sourceA = a.source || "";
-                                const sourceB = b.source || "";
-                                return sourceB.localeCompare(sourceA);
-                              });
-                              
                               return (
                                 <div key={category} className="rounded-xl p-4 shadow-sm" style={{ backgroundColor: '#F0EEEB' }}>
                                   <div 
@@ -1658,7 +1533,7 @@ export default function AdminPage() {
                                   </div>
                                   {isExpanded && (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                      {sortedPassages.map((passage: any) => {
+                                      {passages.map((passage: any) => {
                                         const checkpoints = studentCheckpoints[student.id]?.[passage.id] || [];
                                         
                                         // 모든 체크포인트를 문단별로 그룹화 (마지막 attempt만이 아닌 모든 체크포인트)
