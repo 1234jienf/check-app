@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
-import GradeOneMonthList from "@/components/GradeOneMonthList";
+import GradeMonthList from "@/components/GradeMonthList";
+import WorkGradeFilter from "@/components/WorkGradeFilter";
+import { workGrade, type WorkGrade } from "@/lib/workGrade";
 
 export default function StudentOtherPassageList() {
   const [passages, setPassages] = useState<any[]>([]);
   const [filteredPassages, setFilteredPassages] = useState<any[]>([]);
+  const [selectedGrade, setSelectedGrade] = useState<WorkGrade | null>(null);
   const [loading, setLoading] = useState(true);
   
   const [selectedLiteraryType, setSelectedLiteraryType] = useState<string>("all");
@@ -17,7 +20,7 @@ export default function StudentOtherPassageList() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   
   // 토글 상태
-  const [expandedYears, setExpandedYears] = useState<Set<number>>(new Set());
+  const [expandedYear, setExpandedYear] = useState<number | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -33,7 +36,7 @@ export default function StudentOtherPassageList() {
       
       if (data && data.length > 0) {
         const years = Array.from(new Set(data.map((p: any) => p.year).filter(Boolean))) as number[];
-        setExpandedYears(new Set(years));
+        setExpandedYear(years.length ? Math.max(...years) : null);
       }
       setLoading(false);
     };
@@ -101,7 +104,10 @@ export default function StudentOtherPassageList() {
     setFilteredPassages(filtered);
   }, [passages, selectedLiteraryType, selectedSubCategory, selectedTextbook, selectedChapter, searchQuery]);
   
-  const groupedPassages = filteredPassages.reduce((acc: any, passage: any) => {
+  const visiblePassages = selectedGrade !== null
+    ? filteredPassages.filter((passage) => workGrade(passage) === selectedGrade)
+    : filteredPassages;
+  const groupedPassages = visiblePassages.reduce((acc: any, passage: any) => {
     const year = passage.year || 0;
     
     if (!acc[year]) acc[year] = [];
@@ -114,15 +120,7 @@ export default function StudentOtherPassageList() {
     .sort((a, b) => b - a);
 
   const toggleYear = (year: number) => {
-    setExpandedYears(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(year)) {
-        newSet.delete(year);
-      } else {
-        newSet.add(year);
-      }
-      return newSet;
-    });
+    setExpandedYear((current) => current === year ? null : year);
   };
 
   const nonLiteraryCategories = ["인문", "예술", "법", "경제", "과학", "기술", "복합", "국어", "독서"];
@@ -193,6 +191,8 @@ export default function StudentOtherPassageList() {
           </h1>
           </div>
         </div>
+
+        <WorkGradeFilter value={selectedGrade} onChange={setSelectedGrade} />
 
         <div className="mb-6 space-y-4">
           <div className="relative group">
@@ -348,9 +348,6 @@ export default function StudentOtherPassageList() {
                   }}
                 >
                   <option value="all">전체</option>
-                  {passages.some((p) => p.subject !== "english" && p.sub_category === "고1 작품") && (
-                    <option value="고1 작품">고1 작품</option>
-                  )}
                   {getSubCategoryOptions().map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
@@ -364,14 +361,14 @@ export default function StudentOtherPassageList() {
 
         <div className="mb-6">
           <div className="text-lg font-semibold" style={{ color: '#13181B' }}>
-            총 <span style={{ color: '#13181B' }}>{filteredPassages.length}</span>개의 지문
+            총 <span style={{ color: '#13181B' }}>{visiblePassages.length}</span>개의 지문
           </div>
         </div>
 
         <div className="space-y-6">
           {years.map((year) => {
             const yearPassages = groupedPassages[year];
-            const isYearExpanded = expandedYears.has(year);
+            const isYearExpanded = expandedYear === year;
             
             return (
               <div key={year} className="rounded-xl shadow-sm overflow-hidden" style={{ backgroundColor: '#FFFFFF' }}>
@@ -404,7 +401,7 @@ export default function StudentOtherPassageList() {
                 
                 {isYearExpanded && (
                   <div className="p-4" style={{ backgroundColor: '#FFFFFF' }}>
-                    <GradeOneMonthList passages={yearPassages}>
+                    <GradeMonthList passages={yearPassages}>
                       {(p: any) => (
                         <Link
                           key={p.id}
@@ -466,7 +463,7 @@ export default function StudentOtherPassageList() {
                           </div>
                         </Link>
                       )}
-                    </GradeOneMonthList>
+                    </GradeMonthList>
                   </div>
                 )}
               </div>
@@ -474,7 +471,7 @@ export default function StudentOtherPassageList() {
           })}
         </div>
 
-        {filteredPassages.length === 0 && (
+        {visiblePassages.length === 0 && (
           <div className="text-center py-20">
             <div className="inline-block p-8 rounded-xl shadow-sm" style={{ backgroundColor: '#FFFFFF' }}>
               <svg className="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ color: '#13181B', opacity: 0.6 }}>

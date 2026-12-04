@@ -7,6 +7,7 @@ import Link from "next/link";
 
 export default function NewOtherPage() {
   const [year, setYear] = useState(2026);
+  const [grade, setGrade] = useState<"1" | "2" | "">("");
   const [literaryType, setLiteraryType] = useState("비문학");
   const [subCategory, setSubCategory] = useState("");
   const [source, setSource] = useState("");
@@ -24,6 +25,11 @@ export default function NewOtherPage() {
     setIsEnglish(selectedSubject === 'english');
 
     const urlParams = new URLSearchParams(window.location.search);
+    const requestedGrade = urlParams.get("grade");
+    if (selectedSubject !== 'english' && (requestedGrade === "1" || requestedGrade === "2")) {
+      setGrade(requestedGrade);
+      setLiteraryType("문학");
+    }
     let parsedTitle = urlParams.get("title");
     let parsedSource = urlParams.get("source");
     let parsedContent = urlParams.get("content");
@@ -48,7 +54,8 @@ export default function NewOtherPage() {
       if (parsedTitle) setTitle(decodeURIComponent(parsedTitle));
       if (parsedSource) setSource(decodeURIComponent(parsedSource));
       setShowPreview(true);
-      window.history.replaceState({}, "", window.location.pathname);
+      const gradeQuery = requestedGrade === "1" || requestedGrade === "2" ? `?grade=${requestedGrade}` : "";
+      window.history.replaceState(window.history.state, "", window.location.pathname + gradeQuery);
     }
   }, []);
 
@@ -95,6 +102,10 @@ export default function NewOtherPage() {
     // 세션에서 선택한 과목 확인
     const selectedSubject = typeof window !== 'undefined' ? sessionStorage.getItem('adminSelectedSubject') : 'korean';
     const subject = selectedSubject || 'korean';
+    const gradeLabel = grade ? `고${grade} 작품` : "";
+    const categoryLabel = gradeLabel
+      ? [gradeLabel, subCategory === "고1 작품" || subCategory === "고2 작품" ? "" : subCategory].filter(Boolean).join(",")
+      : subCategory;
 
     const { data, error } = await supabase
       .from("passages")
@@ -102,7 +113,7 @@ export default function NewOtherPage() {
         {
           category: "기타",
           literary_type: isEnglish ? null : literaryType,
-          sub_category: isEnglish ? null : (subCategory || null),
+          sub_category: isEnglish ? null : (categoryLabel || null),
           year,
           source,
           title,
@@ -135,7 +146,7 @@ export default function NewOtherPage() {
       <div className="max-w-4xl mx-auto">
         <div className="mb-8">
           <Link 
-            href="/admin/passages" 
+            href={grade ? `/admin/passages/other?grade=${grade}` : "/admin/passages/other"}
             className="inline-flex items-center mb-4 transition-colors"
             style={{ color: '#13181B' }}
             onMouseEnter={(e) => e.currentTarget.style.opacity = '0.8'}
@@ -144,19 +155,33 @@ export default function NewOtherPage() {
             <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
-            지문 관리로 돌아가기
+            기타 지문 목록으로 돌아가기
           </Link>
           <div className="flex items-center gap-3 mb-2">
             <h1 className="text-4xl font-bold relative inline-block pb-2" style={{ color: '#13181B' }}>
-            기타 지문 등록
+            {grade ? `고${grade} 작품 등록` : "기타 작품 등록"}
               <span className="absolute bottom-0 left-0 right-0 h-1.5" style={{ background: 'linear-gradient(to right, #13181B 0%, #13181B 50%, transparent 100%)', borderRadius: '2px' }}></span>
           </h1>
           </div>
-          <p style={{ color: '#13181B', opacity: 0.8 }}>기타 지문을 등록합니다.</p>
         </div>
 
         <div className="rounded-xl p-8 space-y-6 shadow-sm" style={{ backgroundColor: '#F0EEEB' }}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {!isEnglish && <label className="flex flex-col gap-2 text-sm font-semibold">
+              학년
+              <select
+                className="rounded-xl border-2 border-[#CCD5DA] bg-[#F0EEEB] px-4 py-2.5"
+                value={grade}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setGrade(value === "1" || value === "2" ? value : "");
+                }}
+              >
+                <option value="">학년 미지정</option>
+                <option value="1">고1</option>
+                <option value="2">고2</option>
+              </select>
+            </label>}
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: '#13181B' }}>연도 *</label>
               <input
@@ -211,6 +236,7 @@ export default function NewOtherPage() {
                   >
                     <option value="">선택하세요</option>
                     <option value="고1 작품">고1 작품</option>
+                    <option value="고2 작품">고2 작품</option>
                     {literaryType === "비문학"
                       ? nonLiteraryCategories.map((cat) => (
                           <option key={cat} value={cat}>
