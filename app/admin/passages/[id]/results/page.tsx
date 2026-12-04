@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { feedbackCategory } from "@/lib/passageFeedback";
 import { supabase } from "@/lib/supabase";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -622,7 +623,7 @@ export default function PassageResults() {
                             </div>
 
                             {/* 체크포인트 */}
-                            <div className="mb-2">
+                            {checkpoint.category !== feedbackCategory && <div className="mb-2">
                               {checkpoint?.checkpoint_text && checkpoint.checkpoint_text.trim() ? (
                                           <div>
                                   {/* 거시/미시 카테고리 표시 (국어 지문만) */}
@@ -654,7 +655,7 @@ export default function PassageResults() {
                               ) : (
                                           <span className="text-sm italic" style={{ color: '#13181B', opacity: 0.6 }}>체크포인트 없음</span>
                               )}
-                            </div>
+                            </div>}
 
                             {/* 모름 사유 */}
                             {checkpoint?.reason && (

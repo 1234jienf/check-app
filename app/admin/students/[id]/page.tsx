@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { feedbackCategory } from "@/lib/passageFeedback";
 import { supabase } from "@/lib/supabase";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -94,9 +95,19 @@ export default function StudentDetail() {
         .select("*")
         .eq("user_id", studentId) // 테이블에는 user_id 컬럼이 있음
         .eq("passage_id", passageId)
-        .order("paragraph", { ascending: true });
+        .order("paragraph", { ascending: true })
+        .order("attempt_number", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false, nullsFirst: false }).order("id");
 
-      setCheckpoints(data || []);
+      const feedbackIds = (data || []).map(row => row.id);
+      if (feedbackIds.length) {
+        const { data: feedbacks } = await supabase.from("student_feedback")
+          .select("student_submission_id,feedback_text").in("student_submission_id", feedbackIds);
+        const bySubmission = new Map((feedbacks || []).map(f => [f.student_submission_id, f.feedback_text]));
+        setCheckpoints((data || []).map(row => ({ ...row, feedback: bySubmission.get(row.id) })));
+      } else {
+        setCheckpoints([]);
+      }
 
       // 댓글 로드
       if (data && data.length > 0) {
@@ -343,12 +354,9 @@ export default function StudentDetail() {
         <div className="space-y-6">
           {paragraphs.map((paragraph: string, idx: number) => {
             const paragraphNum = idx + 1;
-            const checkpoint = checkpoints.find(
-              (cp: any) => {
-                const paraNum = cp.paragraph;
-                return paraNum === paragraphNum;
-              }
-            );
+            const records = checkpoints.filter(cp => (cp.paragraph || cp.paragraph_index) === paragraphNum);
+            const checkpoint = records.find(cp => cp.category === feedbackCategory)
+              || records.find(cp => cp.feedback) || records[0];
 
             const isExpanded = expandedParagraphs[paragraphNum] || false;
             const passagePath = `/admin/passages/${passageId}`;
@@ -414,9 +422,9 @@ export default function StudentDetail() {
                   <div className="space-y-3 mt-4">
                     <div className="p-4 rounded-xl border-2" style={{ backgroundColor: '#CCD5DA', borderColor: categoryColor }}>
                       <div className="flex items-center gap-2 mb-2">
-                        <div className="text-sm font-semibold" style={{ color: categoryColor }}>학생이 작성한 체크포인트:</div>
+                        <div className="text-sm font-semibold" style={{ color: categoryColor }}>{checkpoint.category === feedbackCategory ? "학생 자기 피드백" : "학생이 작성한 체크포인트"}</div>
                         {/* 거시/미시 카테고리 표시 (국어 지문만) */}
-                        {checkpoint.category && (
+                        {checkpoint.category && checkpoint.category !== feedbackCategory && (
                           <span className="text-xs font-semibold px-2 py-1 rounded" style={{ 
                             backgroundColor: checkpoint.category === "거시" ? '#D4E4F4' : '#FFE5CC',
                             color: '#13181B'
@@ -425,8 +433,13 @@ export default function StudentDetail() {
                           </span>
                         )}
                       </div>
-                      <div className="whitespace-pre-wrap" style={{ color: '#13181B' }}>{checkpoint.checkpoint_text || "(작성하지 않음)"}</div>
+                      <div className="whitespace-pre-wrap" style={{ color: '#13181B' }}>{checkpoint.category === feedbackCategory ? checkpoint.feedback : checkpoint.checkpoint_text || "(작성하지 않음)"}</div>
                     </div>
+                    {checkpoint.category !== feedbackCategory && checkpoint.feedback && (
+                      <div className="whitespace-pre-wrap rounded-xl border p-4">
+                        <strong>학생 자기 피드백</strong><p>{checkpoint.feedback}</p>
+                      </div>
+                    )}
                     {/* reason이 있으면 모름으로 선택한 것 */}
                     {checkpoint.reason && (
                       <div className="p-4 rounded-xl border-l-4" style={{ backgroundColor: '#FFF5E8', borderLeftColor: '#CCD5DA' }}>

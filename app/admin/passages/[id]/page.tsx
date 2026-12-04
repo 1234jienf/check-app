@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { feedbackCategory } from "@/lib/passageFeedback";
 import { supabase } from "@/lib/supabase";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -941,7 +942,7 @@ function ParagraphSubmissions({
                                     </div>
 
                                     {/* 체크포인트 */}
-              <div className="mb-2">
+              {submission.category !== feedbackCategory && <div className="mb-2">
                                       {submission?.checkpoint_text && submission.checkpoint_text.trim() ? (
                   <div>
                                           {/* 거시/미시 카테고리 표시 (국어 지문만) */}
@@ -962,7 +963,7 @@ function ParagraphSubmissions({
                                       ) : (
                   <span className="text-xs italic" style={{ color: '#13181B', opacity: 0.6 }}>체크포인트 없음</span>
                                       )}
-                                    </div>
+                                    </div>}
 
                                     {/* 모름 사유 */}
                                     {submission?.reason && (
