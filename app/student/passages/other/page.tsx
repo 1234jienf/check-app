@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import GradeOneMonthList from "@/components/GradeOneMonthList";
 
 export default function StudentOtherPassageList() {
   const [passages, setPassages] = useState<any[]>([]);
@@ -257,6 +258,9 @@ export default function StudentOtherPassageList() {
                   }}
                 >
                   <option value="all">전체</option>
+                  {passages.some((p) => p.subject !== "english" && p.sub_category === "고1 작품") && (
+                    <option value="고1 작품">고1 작품</option>
+                  )}
                   {getSubCategoryOptions().map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
@@ -310,8 +314,8 @@ export default function StudentOtherPassageList() {
                 
                 {isYearExpanded && (
                   <div className="p-4" style={{ backgroundColor: '#FFFFFF' }}>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {yearPassages.map((p: any) => (
+                    <GradeOneMonthList passages={yearPassages}>
+                      {(p: any) => (
                         <Link
                           key={p.id}
                           href={`/student/passages/${p.id}/checkpoint`}
@@ -371,8 +375,8 @@ export default function StudentOtherPassageList() {
                             </svg>
                           </div>
                         </Link>
-                      ))}
-                    </div>
+                      )}
+                    </GradeOneMonthList>
                   </div>
                 )}
               </div>

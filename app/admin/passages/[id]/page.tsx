@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { displayParagraph, hasLiteraryLines } from "@/lib/literaryText";
 import React from "react";
 
 export default function AdminPassageDetail() {
@@ -459,8 +460,7 @@ export default function AdminPassageDetail() {
                 {paragraphs.map((paragraph: string, idx: number) => {
                   const paragraphNum = idx + 1;
                   const paragraphCheckpoints = checkpoints.filter((cp: any) => (cp.paragraph || 1) === paragraphNum);
-                  // 하이라이트를 위해 원본 paragraph 사용 (줄바꿈을 공백으로 변환)
-                  const normalizedParagraph = paragraph.trim().replace(/\n/g, " ");
+                  const normalizedParagraph = displayParagraph(paragraph, hasLiteraryLines(passage));
                   
                   return (
                     <div key={idx} className="p-4 rounded-xl border-l-4" style={{ borderLeftColor: categoryColor }}>
@@ -480,7 +480,7 @@ export default function AdminPassageDetail() {
                           + 체크포인트 추가
                         </Link>
                       </div>
-                      <div className="text-sm" style={{ color: '#13181B' }}>
+                      <div className="text-sm whitespace-pre-line" style={{ color: '#13181B' }}>
                         <ParagraphWithHighlights
                           paragraph={normalizedParagraph}
                           checkpoints={paragraphCheckpoints}

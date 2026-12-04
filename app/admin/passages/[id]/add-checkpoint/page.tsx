@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { hasLiteraryLines } from "@/lib/literaryText";
 
 function AddCheckpointContent() {
   const { id: passageId } = useParams();
@@ -32,6 +33,7 @@ function AddCheckpointContent() {
     if (passageId) load();
   }, [passageId]);
 
+  const keepLines = hasLiteraryLines(passage);
   const paragraphs = passage?.content
     ? passage.content.split(/\n\s*\n/).filter((p: string) => p.trim().length > 0)
     : [];
@@ -163,8 +165,6 @@ function AddCheckpointContent() {
                   const selectedText = selection?.toString().trim() || "";
                   
                   if (selectedText.length > 0) {
-                    const paragraphText = paragraphs[paragraphNum - 1].trim().replace(/\n/g, " ");
-                    
                     // 선택된 텍스트의 시작 위치 찾기
                     try {
                       if (paragraphRef.current && selection && selection.rangeCount > 0) {
@@ -172,7 +172,9 @@ function AddCheckpointContent() {
                         const preSelectionRange = range.cloneRange();
                         preSelectionRange.selectNodeContents(paragraphRef.current);
                         preSelectionRange.setEnd(range.startContainer, range.startOffset);
-                        const start = preSelectionRange.toString().length;
+                        const selected = range.toString();
+                        const leadingSpace = keepLines ? selected.length - selected.trimStart().length : 0;
+                        const start = preSelectionRange.toString().length + leadingSpace;
                         const end = start + selectedText.length;
                         
                         setHighlightedText(selectedText);
@@ -194,7 +196,9 @@ function AddCheckpointContent() {
                 }, 100);
               }}
             >
-              {paragraphs[paragraphNum - 1].split("\n").map((line: string, idx: number) => (
+              {keepLines ? (
+                <span className="whitespace-pre-line">{paragraphs[paragraphNum - 1].trim()}</span>
+              ) : paragraphs[paragraphNum - 1].split("\n").map((line: string, idx: number) => (
                 <p key={idx} className="mb-2" style={{ color: '#13181B' }}>
                   {line}
                 </p>

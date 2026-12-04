@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { displayParagraph, hasLiteraryLines } from "@/lib/literaryText";
 import React from "react";
 
 // 체크포인트 타입 정의
@@ -81,7 +82,7 @@ export default function StudentCheckpointPage() {
         // 1차: 빈 줄(2개 이상의 연속된 줄바꿈)로 문단 구분
         const splitByBlankLines = content.split(/\n\s*\n/);
         
-        if (splitByBlankLines.length > 1) {
+        if (splitByBlankLines.length > 1 || (hasLiteraryLines(passageData) && content.includes("\n"))) {
           paragraphs = splitByBlankLines
             .map((p: string) => p.trim())
             .filter((p: string) => p.length > 0);
@@ -671,7 +672,7 @@ export default function StudentCheckpointPage() {
               {paragraphs.map((paragraph, index) => {
                 const paragraphNum = index + 1;
                 const checkpoints = studentCheckpoints[paragraphNum] || [];
-                const normalizedParagraph = paragraph.trim().replace(/\n/g, " ");
+                const text = displayParagraph(paragraph, hasLiteraryLines(passage));
 
                 const submission = userId ? existingCheckpoints?.find((c: any) => {
                   const paraNum = c.paragraph || c.paragraph_index;
@@ -720,7 +721,7 @@ export default function StudentCheckpointPage() {
                         }}
                       >
                         <ParagraphWithHighlights
-                          paragraph={paragraph}
+                          paragraph={text}
                           checkpoints={hasSubmitted ? (teacherCheckpoints[paragraphNum] || []) : []}
                           studentCheckpoints={canEdit ? checkpoints : []}
                           onCheckpointClick={(cp) => setSelectedCheckpoint(cp)}
@@ -1397,8 +1398,6 @@ function ParagraphWithHighlights({
   studentCheckpoints?: CheckpointItem[];
   onCheckpointClick: (cp: any) => void;
 }) {
-  const normalizedParagraph = paragraph.trim().replace(/\n/g, " ");
-
   // 선생님 체크포인트와 학생 체크포인트 합치기
   const allCheckpoints = [
     ...checkpoints.map((cp: any) => ({ ...cp, isTeacher: true })),
@@ -1406,7 +1405,7 @@ function ParagraphWithHighlights({
   ];
 
   if (allCheckpoints.length === 0) {
-    return <div className="text-sm" style={{ color: '#13181B' }}>{normalizedParagraph}</div>;
+    return <div className="text-sm whitespace-pre-line" style={{ color: '#13181B' }}>{paragraph}</div>;
   }
 
   // 하이라이트 정보를 정렬 (start 위치 기준)
@@ -1427,13 +1426,13 @@ function ParagraphWithHighlights({
     if (start > lastIndex) {
       elements.push(
         <span key={`text-${idx}-before`} className="text-sm" style={{ color: '#13181B' }}>
-          {normalizedParagraph.substring(lastIndex, start)}
+          {paragraph.substring(lastIndex, start)}
         </span>
       );
     }
 
     // 하이라이트된 텍스트
-    const highlightedText = normalizedParagraph.substring(start, end);
+    const highlightedText = paragraph.substring(start, end);
     if (highlightedText) {
       const isTeacher = (cp as any).isTeacher;
       const categoryBg = cp.category === "거시" ? '#E8F0F8' : cp.category === "미시" ? '#FFF5E8' : '#FFFBE6';
@@ -1469,13 +1468,13 @@ function ParagraphWithHighlights({
   });
 
   // 마지막 하이라이트 이후 텍스트
-  if (lastIndex < normalizedParagraph.length) {
+  if (lastIndex < paragraph.length) {
     elements.push(
       <span key="text-after" className="text-sm" style={{ color: '#13181B' }}>
-        {normalizedParagraph.substring(lastIndex)}
+        {paragraph.substring(lastIndex)}
       </span>
     );
   }
 
-  return <div className="text-sm" style={{ color: '#13181B' }}>{elements}</div>;
+  return <div className="text-sm whitespace-pre-line" style={{ color: '#13181B' }}>{elements}</div>;
 }

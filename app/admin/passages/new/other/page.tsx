@@ -16,6 +16,7 @@ export default function NewOtherPage() {
   const [showPreview, setShowPreview] = useState(false);
   const [isEnglish, setIsEnglish] = useState(false);
   const router = useRouter();
+  const keepLines = !isEnglish && literaryType === "문학";
 
   useEffect(() => {
     // 영어 과목 확인
@@ -209,6 +210,7 @@ export default function NewOtherPage() {
                     onBlur={(e) => e.currentTarget.style.borderColor = '#CCD5DA'}
                   >
                     <option value="">선택하세요</option>
+                    <option value="고1 작품">고1 작품</option>
                     {literaryType === "비문학"
                       ? nonLiteraryCategories.map((cat) => (
                           <option key={cat} value={cat}>
@@ -334,11 +336,11 @@ export default function NewOtherPage() {
                 e.currentTarget.style.outline = 'none';
               }}
               onBlur={(e) => e.currentTarget.style.borderColor = '#CCD5DA'}
-              placeholder="지문을 붙여넣으세요. 문장 끝 + 줄바꿈 + 들여쓰기 패턴이 자동으로 문단 구분으로 인식됩니다."
+              placeholder={keepLines ? "시의 행을 줄바꿈으로, 연을 빈 줄로 구분하세요." : "지문을 붙여넣으세요. 문장 끝 + 줄바꿈 + 들여쓰기 패턴이 자동으로 문단 구분으로 인식됩니다."}
               value={content}
               onChange={(e) => {
                 const rawText = e.target.value;
-                const processedText = autoDetectParagraphs(rawText);
+                const processedText = keepLines ? rawText : autoDetectParagraphs(rawText);
                 setContent(processedText);
                 if (processedText.length > 50 && !title && !source) {
                   parseText(processedText);
@@ -352,7 +354,7 @@ export default function NewOtherPage() {
               }
             `}</style>
             <p className="text-xs mt-2" style={{ color: '#13181B', opacity: 0.7 }}>
-              문단 자동 인식: 문장 끝(마침표 등) + 줄바꿈 + 들여쓰기가 있으면 자동으로 문단이 구분됩니다.
+              {keepLines ? "입력한 행과 연의 줄바꿈을 그대로 저장합니다." : "문단 자동 인식: 문장 끝(마침표 등) + 줄바꿈 + 들여쓰기가 있으면 자동으로 문단이 구분됩니다."}
             </p>
           </div>
 
