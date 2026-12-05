@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { supabase } from "@/lib/supabase";
 import { useParams } from "next/navigation";
 
@@ -10,8 +11,14 @@ export default function EditPassage() {
   const [newPoint, setNewPoint] = useState("");
   const [newParagraph, setNewParagraph] = useState(1);
 
+  const [layout, setLayout] = useState(() => readingLayout(null));
+
   // 체크포인트 불러오기
   const loadCheckpoints = async () => {
+    const { data: passage, error } = await supabase.from("passages").select("title,source,subject,sub_category,literary_type,content").eq("id", id).single();
+    if (error) return;
+    const current = readingLayout(passage);
+    setLayout(current);
     const { data } = await supabase
       .from("checkpoints")
       .select("*")
@@ -19,7 +26,7 @@ export default function EditPassage() {
       .order("paragraph", { ascending: true })
       .order("order_num", { ascending: true });
 
-    setCheckpoints(data || []);
+    setCheckpoints((data || []).map(cp => inReadingLayout(current, cp)));
   };
 
   useEffect(() => {
@@ -28,7 +35,7 @@ export default function EditPassage() {
 
   // 체크포인트 추가
   const addCheckpoint = async () => {
-    if (!newPoint.trim()) return;
+    if (!newPoint.trim() || !layout.sections[newParagraph-1]) return;
 
     // 같은 문단 내에서의 순서 계산
     const sameParagraphCheckpoints = checkpoints.filter(
@@ -36,15 +43,17 @@ export default function EditPassage() {
     );
     const nextOrderNum = sameParagraphCheckpoints.length + 1;
 
-    await supabase.from("checkpoints").insert([
+    const { error } = await supabase.from("checkpoints").insert([
       {
         passage_id: id,
         text: newPoint,
         paragraph: newParagraph,
+        ...(layout.grouped ? { grouped_paragraph: true } : {}),
         order_num: nextOrderNum,
       },
     ]);
 
+    if (error) { alert("저장 실패: " + error.message); return; }
     setNewPoint("");
     setNewParagraph(1);
     loadCheckpoints();
@@ -112,6 +121,7 @@ export default function EditPassage() {
           <input
             type="number"
             min="1"
+            max={layout.sections.length}
             className="border p-2 w-24"
             placeholder="문단"
             value={newParagraph}

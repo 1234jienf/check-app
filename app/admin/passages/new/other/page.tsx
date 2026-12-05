@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLayout } from "@/lib/readingSections";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -134,10 +135,8 @@ export default function NewOtherPage() {
     router.push(`/admin/passages/${passageId}`);
   };
 
-  const paragraphs = content
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0);
+  const paragraphs = readingLayout({ content, title, source, literary_type: literaryType,
+    subject: isEnglish ? "english" : "korean", sub_category: subCategory }).sections.map(section => section.text);
 
   const categoryColor = '#13181B';
 

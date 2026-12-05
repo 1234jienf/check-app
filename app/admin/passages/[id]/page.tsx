@@ -1,10 +1,12 @@
 "use client";
 
+import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { useEffect, useState } from "react";
 import { feedbackCategory } from "@/lib/passageFeedback";
 import { supabase } from "@/lib/supabase";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { PassageVocabulary } from "@/components/PassageVocabulary";
 import { displayParagraph, hasLiteraryLines } from "@/lib/literaryText";
 import React from "react";
 
@@ -87,6 +89,7 @@ export default function AdminPassageDetail() {
         setCurrentUserId(user.id);
       }
 
+      const layout = readingLayout(p);
       const { data: cp } = await supabase
         .from("checkpoints")
         .select("*")
@@ -127,7 +130,7 @@ export default function AdminPassageDetail() {
         
         // 4단계: 데이터 결합
         const allSubmissions = checkpointsData.map((c: any) => ({
-          ...c,
+          ...inReadingLayout(layout,c),
           users: usersMap.get(c.user_id) || { name: "이름 미등록", email: "" },
         }));
         
@@ -184,7 +187,7 @@ export default function AdminPassageDetail() {
       }
 
       setPassage(p);
-      setCheckpoints(cp || []);
+      setCheckpoints((cp || []).map(row => inReadingLayout(layout,row)));
     };
     load();
   }, [id]);
@@ -269,9 +272,8 @@ export default function AdminPassageDetail() {
   }
 
   // 지문을 문단별로 나누기
-  const paragraphs = passage?.content
-    ? passage.content.split(/\n\s*\n/).filter((p: string) => p.trim().length > 0)
-    : [];
+  const layout = readingLayout(passage);
+  const paragraphs = layout.sections.map(section => section.text);
 
   const getCategoryColor = (category: string) => {
     if (category === "EBS") return '#E8F0F8';
@@ -493,6 +495,7 @@ export default function AdminPassageDetail() {
                   );
                 })}
               </div>
+              {hasLiteraryLines(passage) && currentUserId && <PassageVocabulary key={passage.id + currentUserId} userId={currentUserId} passageId={passage.id} />}
             </div>
           )}
 
@@ -1297,7 +1300,7 @@ function ParagraphWithHighlights({
 }) {
   // 본인이 작성한 체크포인트만 필터링
   const myCheckpoints = checkpoints.filter((cp: any) => 
-    currentUserId && cp.teacher_id === currentUserId
+    currentUserId && cp.teacher_id === currentUserId && cp.highlight_start != null && cp.highlight_end != null
   );
 
   if (myCheckpoints.length === 0) {
@@ -1316,8 +1319,9 @@ function ParagraphWithHighlights({
   const elements: React.ReactElement[] = [];
 
   sortedCheckpoints.forEach((cp, idx) => {
-    const start = cp.highlight_start ?? 0;
-    const end = cp.highlight_end ?? start + (cp.highlighted_text?.length || 0);
+    const start = Math.max(lastIndex, cp.highlight_start);
+    const end = Math.min(paragraph.length, cp.highlight_end);
+    if (end <= start) return;
 
     // 하이라이트 전 텍스트
     if (start > lastIndex) {

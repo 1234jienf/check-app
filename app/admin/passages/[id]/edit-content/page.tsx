@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { hasLiteraryLines } from "@/lib/literaryText";
 import { supabase } from "@/lib/supabase";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -119,7 +120,7 @@ export default function EditPassageContent() {
               e.currentTarget.style.outline = 'none';
             }}
             onBlur={(e) => e.currentTarget.style.borderColor = '#CCD5DA'}
-            placeholder="지문을 붙여넣으세요. 빈 줄로 문단이 자동으로 구분됩니다."
+            placeholder="지문 본문을 입력하세요."
             value={content}
             onChange={(e) => setContent(e.target.value)}
           />
@@ -130,7 +131,7 @@ export default function EditPassageContent() {
             }
           `}</style>
           <p className="text-xs mt-2" style={{ color: '#13181B', opacity: 0.7 }}>
-            지문을 붙여넣으면 자동으로 문단이 나뉩니다. 문단 구분을 위해 빈 줄을 사용하세요.
+            {hasLiteraryLines(passage) ? "시의 연 사이에는 빈 줄을, 소설에서 생략된 곳에는 (중략)을 남겨 주세요." : "문단 사이에 빈 줄을 넣어 주세요."}
           </p>
         </div>
 

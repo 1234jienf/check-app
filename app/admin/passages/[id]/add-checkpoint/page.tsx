@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLayout } from "@/lib/readingSections";
 import { useState, useEffect, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -34,11 +35,11 @@ function AddCheckpointContent() {
   }, [passageId]);
 
   const keepLines = hasLiteraryLines(passage);
-  const paragraphs = passage?.content
-    ? passage.content.split(/\n\s*\n/).filter((p: string) => p.trim().length > 0)
-    : [];
+  const layout = readingLayout(passage);
+  const paragraphs = layout.sections.map(section => section.text);
 
   const handleAddCheckpoint = async () => {
+    if (!paragraphs[paragraphNum - 1]) return;
     if (!checkpointText.trim()) {
       alert("체크포인트 내용을 입력해주세요.");
       return;
@@ -68,6 +69,7 @@ function AddCheckpointContent() {
     const { error } = await supabase.from("checkpoints").insert({
       passage_id: passageId,
       paragraph: paragraphNum,
+      ...(layout.grouped ? { grouped_paragraph: true } : {}),
       text: checkpointText,
       order_num: nextOrder,
       highlighted_text: highlightedText || null,
@@ -169,6 +171,7 @@ function AddCheckpointContent() {
                     try {
                       if (paragraphRef.current && selection && selection.rangeCount > 0) {
                         const range = selection.getRangeAt(0);
+                        if (!paragraphRef.current.contains(range.commonAncestorContainer)) return;
                         const preSelectionRange = range.cloneRange();
                         preSelectionRange.selectNodeContents(paragraphRef.current);
                         preSelectionRange.setEnd(range.startContainer, range.startOffset);
@@ -197,7 +200,7 @@ function AddCheckpointContent() {
               }}
             >
               {keepLines ? (
-                <span className="whitespace-pre-line">{paragraphs[paragraphNum - 1].trim()}</span>
+                <span className="whitespace-pre-wrap">{paragraphs[paragraphNum - 1].trim()}</span>
               ) : paragraphs[paragraphNum - 1].split("\n").map((line: string, idx: number) => (
                 <p key={idx} className="mb-2" style={{ color: '#13181B' }}>
                   {line}

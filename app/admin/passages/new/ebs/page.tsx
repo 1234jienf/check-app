@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLayout } from "@/lib/readingSections";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -216,10 +217,8 @@ export default function NewEBSPage() {
   };
 
   // 문단별로 나누기
-  const paragraphs = content
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0);
+  const paragraphs = readingLayout({ content, title, source, literary_type: literaryType,
+    subject: isEnglish ? "english" : "korean", sub_category: subCategories.join(",") }).sections.map(section => section.text);
 
   return (
     <div className="min-h-screen p-6 md:p-10" style={{ backgroundColor: '#F0EEEB' }}>
@@ -476,7 +475,7 @@ export default function NewEBSPage() {
               value={content}
               onChange={(e) => {
                 const rawText = e.target.value;
-                const processedText = autoDetectParagraphs(rawText);
+                const processedText = !isEnglish && literaryType === "문학" ? rawText : autoDetectParagraphs(rawText);
                 setContent(processedText);
                 if (processedText.length > 50 && !title && !source) {
                   parseText(processedText);

@@ -44,11 +44,11 @@ export default function MyCheckpointsPage() {
           .select(`
             id,
             passage_id,
-            paragraph,
+            paragraph, grouped_paragraph,
             text,
             order_num,
             teacher_id,
-            passages!inner(id, title, category, year, source, subject)
+            passages!inner(id, title, category, year, source, subject, literary_type)
           `)
           .or(`teacher_id.eq.${user.id},teacher_id.is.null`);
 
@@ -392,7 +392,7 @@ export default function MyCheckpointsPage() {
                             )}
                             {cp.paragraph && (
                               <span className="text-xs font-semibold" style={{ color: '#13181B' }}>
-                                [{cp.paragraph}문단]
+                                [{!cp.grouped_paragraph && cp.passages?.literary_type === "문학" ? "기존 " : ""}{cp.paragraph}문단]
                               </span>
                             )}
                           </div>

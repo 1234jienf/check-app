@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import React, { useEffect, useState } from "react";
 import { feedbackCategory } from "@/lib/passageFeedback";
 import { supabase } from "@/lib/supabase";
@@ -113,6 +114,7 @@ export default function PassageResults() {
         .single();
       
       setPassage(passageData);
+      const layout = readingLayout(passageData);
 
       // student_checkpoint_record 테이블에서 학생 제출 확인
       const { data, error } = await supabase
@@ -143,11 +145,11 @@ export default function PassageResults() {
             ...c,
             users: usersMap.get(c.user_id) || { name: "이름 미등록", email: "" },
           }));
-          setResults(resultsWithUsers);
+          setResults(resultsWithUsers.map(row => inReadingLayout(layout,row)));
         }
       } else {
         finalData = data || [];
-        setResults(finalData);
+        setResults(finalData.map(row => inReadingLayout(layout,row)));
       }
 
       // 댓글 로드
@@ -245,9 +247,8 @@ export default function PassageResults() {
   };
 
   // 지문을 문단별로 나누기
-  const paragraphs = passage?.content
-    ? passage.content.split(/\n\s*\n/).filter((p: string) => p.trim().length > 0)
-    : [];
+  const layout = readingLayout(passage);
+  const paragraphs = layout.sections.map(section => section.text);
 
   const handleStudentClick = (studentId: string, studentName: string) => {
     setSelectedStudentId(studentId);

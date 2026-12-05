@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { useEffect, useState, useCallback } from "react";
 import { compareStudentPassages } from "@/lib/examMonth";
 import { supabase } from "@/lib/supabase";
@@ -180,6 +181,7 @@ export default function AdminPage() {
           user_id,
           passage_id,
           checkpoint_text,
+          grouped_paragraph, highlighted_text, highlight_start,
           paragraph,
           attempt_number,
           created_at,
@@ -238,7 +240,7 @@ export default function AdminPage() {
       if (passageIds.length > 0) {
         const { data: passagesData } = await supabase
           .from("passages")
-          .select("id, title, category, year, exam_type, source, subject")
+          .select("id, title, category, year, exam_type, source, subject, literary_type, sub_category, content")
           .in("id", passageIds);
         
         // passages 맵 생성
@@ -246,8 +248,9 @@ export default function AdminPage() {
       }
       
       // 데이터 결합
+      const layouts = new Map([...passagesMap].map(([id, passage]) => [id, readingLayout(passage)]));
       const dataWithPassages = data.map((d: any) => ({
-        ...d,
+        ...(layouts.has(d.passage_id) ? inReadingLayout(layouts.get(d.passage_id)!,d) : d),
         passages: passagesMap.get(d.passage_id) || null
       }));
       
@@ -334,6 +337,7 @@ export default function AdminPage() {
         .select(`
           passage_id,
           checkpoint_text,
+          grouped_paragraph, highlighted_text, highlight_start,
           paragraph,
           attempt_number,
           created_at,
@@ -377,15 +381,16 @@ export default function AdminPage() {
       // passages 정보 별도로 조회
       const { data: passagesData } = await supabase
         .from("passages")
-        .select("id, title, category, year, exam_type, source, subject")
+        .select("id, title, category, year, exam_type, source, subject, literary_type, sub_category, content")
         .in("id", passageIds);
       
       // passages 맵 생성
       const passagesMap = new Map((passagesData || []).map((p: any) => [p.id, p]));
       
       // 데이터 결합
+      const layouts = new Map([...passagesMap].map(([id, passage]) => [id, readingLayout(passage)]));
       const dataWithPassages = data.map((d: any) => ({
-        ...d,
+        ...(layouts.has(d.passage_id) ? inReadingLayout(layouts.get(d.passage_id)!,d) : d),
         passages: passagesMap.get(d.passage_id) || null
       }));
       

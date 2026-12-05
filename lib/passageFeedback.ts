@@ -6,6 +6,7 @@ export type StudentEntry = {
   id: number;
   paragraph: number;
   paragraph_index?: number;
+  grouped_paragraph?: boolean;
   category: string | null;
   attempt_number: number | null;
   checkpoint_text: string | null;
@@ -42,9 +43,9 @@ export async function loadStudentEntries(userId: string, passageId: string) {
   return { entries, feedbacks: feedback.data as SavedFeedback[], comments: threads.data as PassageComment[] };
 }
 
-export async function saveStudentFeedback(passageId: string, paragraph: number, text: string) {
+export async function saveStudentFeedback(passageId: string, paragraph: number, text: string, grouped = false) {
   const { data, error } = await supabase.rpc("save_passage_feedback", {
-    p_passage_id: passageId, p_paragraph: paragraph, p_text: text,
+    p_passage_id: passageId, p_paragraph: paragraph, p_text: text, ...(grouped ? { p_grouped: true } : {}),
   }).single<StudentEntry>();
   if (error || !data) throw error ?? new Error("피드백을 저장하지 못했어요.");
   return data;

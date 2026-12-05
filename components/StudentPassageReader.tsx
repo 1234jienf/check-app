@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { readingLayout, inReadingLayout } from "@/lib/readingSections";
+import { PassageVocabulary } from "@/components/PassageVocabulary";
 import { displayParagraph, hasLiteraryLines } from "@/lib/literaryText";
 import { supabase } from "@/lib/supabase";
 import { feedbackCategory, loadStudentEntries, saveStudentFeedback } from "@/lib/passageFeedback";
 import type { PassageComment, StudentEntry } from "@/lib/passageFeedback";
 
-type Passage = { id: string; title: string; source: string | null; difficulty: string | null; content: string | null; category: string; subject: string | null; literary_type: string | null };
+type Passage = { id: string; title: string; source: string | null; difficulty: string | null; content: string | null; category: string; subject: string | null; literary_type: string | null; sub_category: string | null };
 type Note = { id: string; paragraph: number | null; text: string; category: string | null; highlighted_text: string | null; highlight_start: number | null; highlight_end: number | null };
 type History = Awaited<ReturnType<typeof loadStudentEntries>>;
 const backPages: Record<string, string> = { "기출": "gichul", EBS: "ebs", LEET: "leet", "기타": "other" };
@@ -42,8 +44,8 @@ function HighlightedParagraph({ text, notes }: { text: string; notes: Note[] }) 
   return <p className="whitespace-pre-wrap leading-8">{parts}{text.slice(cursor)}</p>;
 }
 
-function FeedbackBox({ passageId, paragraph, initial, onSaved }: {
-  passageId: string; paragraph: number; initial: string;
+function FeedbackBox({ passageId, paragraph, initial, onSaved, grouped }: {
+  passageId: string; paragraph: number; initial: string; grouped: boolean;
   onSaved: (record: StudentEntry, text: string) => void;
 }) {
   const [draft, setDraft] = useState(initial);
@@ -57,7 +59,7 @@ function FeedbackBox({ passageId, paragraph, initial, onSaved }: {
     setBusy(true);
     setMessage("");
     try {
-      const record = await saveStudentFeedback(passageId, paragraph, text);
+      const record = await saveStudentFeedback(passageId, paragraph, text, grouped);
       onSaved(record, text);
       setSaved(text);
       setMessage("저장했어요.");
@@ -145,8 +147,8 @@ function PassageReader({ passageId, userId, routeSubject }: { passageId: string;
     setHistoryError(false);
     async function readLesson() {
       const [passage, notes] = await Promise.all([
-        supabase.from("passages").select("id,title,source,difficulty,content,category,subject,literary_type").eq("id", passageId).single(),
-        supabase.from("checkpoints").select("id,paragraph,text,category,highlighted_text,highlight_start,highlight_end")
+        supabase.from("passages").select("id,title,source,difficulty,content,category,subject,literary_type,sub_category").eq("id", passageId).single(),
+        supabase.from("checkpoints").select("*")
           .eq("passage_id", passageId).order("order_num").order("id"),
       ]);
       if (passage.error || notes.error) throw new Error("passage");
@@ -177,10 +179,13 @@ function PassageReader({ passageId, userId, routeSubject }: { passageId: string;
   if (lessonError) return <p className="p-6" role="alert">지문과 선생님 체크포인트를 불러오지 못했어요.{retryButton}</p>;
   if (!lesson) return <p role="status" className="p-6">지문을 불러오는 중…</p>;
   const { passage, notes } = lesson;
-  const paragraphs = (passage.content || "").split(/\n\s*\n/).filter(p => p.trim());
+  const layout = readingLayout(passage);
+  const paragraphs = layout.sections.map(section => section.text);
+  const teacherNotes = notes.map(note => inReadingLayout(layout,note));
+  const studentEntries = history?.entries.map(entry => inReadingLayout(layout,entry)) ?? [];
   const home = subject === "english" ? "/student/english" : "/student/korean";
   const list = backPages[passage.category];
-  const extra = history?.entries.filter(e => (e.paragraph || e.paragraph_index || 1) > paragraphs.length) ?? [];
+  const extra = studentEntries.filter(e => (e.paragraph || e.paragraph_index || 1) > paragraphs.length) ?? [];
   return <main className="min-h-screen bg-[#f0eeeb] px-4 py-6 text-[#13181b] md:py-10">
     <div className="mx-auto max-w-3xl">
       <Link className="text-sm underline underline-offset-4" href={list ? `${home}/passages/${list}` : home}>지문 목록으로 돌아가기</Link>
@@ -193,13 +198,14 @@ function PassageReader({ passageId, userId, routeSubject }: { passageId: string;
       {paragraphs.length === 0 && <p>등록된 지문 본문이 없어요.</p>}
       {paragraphs.map((paragraph, index) => {
         const number = index + 1;
-        const teacher = notes.filter(note => (note.paragraph || 1) === number);
-        const entries = history?.entries.filter(e => (e.paragraph || e.paragraph_index || 1) === number) ?? [];
-        const direct = entries.find(e => e.category === feedbackCategory);
-        const previous = entries.find(e => history?.feedbacks.some(f => f.student_submission_id === e.id));
-        const target = direct || previous || entries[0];
+        const teacher = teacherNotes.filter(note => (note.paragraph || 1) === number);
+        const entries = studentEntries.filter(e => (e.paragraph || e.paragraph_index || 1) === number) ?? [];
+        const writable = layout.grouped ? entries.filter(e => e.grouped_paragraph) : entries;
+        const direct = writable.find(e => e.category === feedbackCategory);
+        const previous = writable.find(e => history?.feedbacks.some(f => f.student_submission_id === e.id));
+        const target = direct || previous || writable[0];
         const initial = history?.feedbacks.find(f => f.student_submission_id === target?.id)?.feedback_text ?? "";
-        const past = entries.filter(e => e.category !== feedbackCategory);
+        const past = entries.filter(e => e.id !== direct?.id);
         const comments = history?.comments.filter(c => direct && c.student_submission_id === direct.id && !c.parent_comment_id);
         return <section key={number} aria-label={`${number}문단`} className="mb-5 rounded-xl border border-[#d6d4d1] bg-white p-4 md:p-6">
           <h2 className="mb-3 text-lg font-bold">{number}문단</h2>
@@ -213,13 +219,14 @@ function PassageReader({ passageId, userId, routeSubject }: { passageId: string;
               <p className="whitespace-pre-wrap">{note.text}</p>
             </div>)}
           </div>
-          {history && <FeedbackBox passageId={passageId} paragraph={number} initial={initial} onSaved={rememberFeedback} />}
+          {history && <FeedbackBox passageId={passageId} paragraph={number} grouped={layout.grouped} initial={initial} onSaved={rememberFeedback} />}
           {!history && !historyError && <p className="mt-3 text-sm" role="status">내 피드백을 불러오는 중…</p>}
           {history && comments?.map(c => <Discussion key={c.id} comment={c} userId={userId} replies={history.comments.filter(r => r.parent_comment_id === c.id)} />)}
           {history && past.length > 0 && <EntryHistory entries={past} history={history} userId={userId} />}
         </section>;
       })}
       {history && extra.length > 0 && <EntryHistory entries={extra} history={history} userId={userId} />}
+      {hasLiteraryLines(passage) && <PassageVocabulary userId={userId} passageId={passageId} />}
     </div>
   </main>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { useEffect, useState } from "react";
 import { feedbackCategory } from "@/lib/passageFeedback";
 import { supabase } from "@/lib/supabase";
@@ -88,6 +89,7 @@ export default function StudentDetail() {
         .single();
 
       setPassage(passageData);
+      const layout = readingLayout(passageData);
 
       // student_checkpoint_record 테이블에서 학생 제출 확인
       const { data } = await supabase
@@ -104,7 +106,7 @@ export default function StudentDetail() {
         const { data: feedbacks } = await supabase.from("student_feedback")
           .select("student_submission_id,feedback_text").in("student_submission_id", feedbackIds);
         const bySubmission = new Map((feedbacks || []).map(f => [f.student_submission_id, f.feedback_text]));
-        setCheckpoints((data || []).map(row => ({ ...row, feedback: bySubmission.get(row.id) })));
+        setCheckpoints((data || []).map(row => ({ ...inReadingLayout(layout,row), feedback: bySubmission.get(row.id) })));
       } else {
         setCheckpoints([]);
       }
@@ -187,9 +189,8 @@ export default function StudentDetail() {
   };
 
   // 지문을 문단별로 나누기
-  const paragraphs = passage?.content
-    ? passage.content.split(/\n\s*\n/).filter((p: string) => p.trim().length > 0)
-    : [];
+  const layout = readingLayout(passage);
+  const paragraphs = layout.sections.map(section => section.text);
 
   const getCategoryColor = (category: string) => {
     if (category === "EBS") return '#E8F0F8';

@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLayout } from "@/lib/readingSections";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -154,10 +155,8 @@ export default function NewGichulPage() {
     router.push(`/admin/passages/${passageId}`);
   };
 
-  const paragraphs = content
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0);
+  const paragraphs = readingLayout({ content, title, source, literary_type: literaryType,
+    subject: isEnglish ? "english" : "korean", sub_category: subCategory }).sections.map(section => section.text);
 
   const categoryColor = '#FFBF65';
 
@@ -394,7 +393,7 @@ export default function NewGichulPage() {
               value={content}
               onChange={(e) => {
                 const rawText = e.target.value;
-                const processedText = autoDetectParagraphs(rawText);
+                const processedText = !isEnglish && literaryType === "문학" ? rawText : autoDetectParagraphs(rawText);
                 setContent(processedText);
                 if (processedText.length > 50 && !title && !source) {
                   parseText(processedText);
