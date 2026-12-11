@@ -1,567 +1,156 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
-interface Notification {
-  id: string;
-  type: "schedule" | "pending_student" | "new_checkpoint" | "student_feedback";
-  message: string;
-  link: string;
-  count?: number;
-  scheduleId?: string; // 스케줄 ID (개별 알림용)
-  scheduleTitle?: string; // 스케줄 제목
-  scheduleTime?: string; // 스케줄 시간
-}
-
-export default function AdminNotificationBar({ isMobile = false }: { isMobile?: boolean }) {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [teacherId, setTeacherId] = useState<string | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [readNotifications, setReadNotifications] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    const getTeacherId = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        setTeacherId(user.id);
-      }
-    };
-    getTeacherId();
-  }, []);
-
-  // 읽은 알림 불러오기 (최근 7일 이내만)
-  useEffect(() => {
-    if (!teacherId) return;
-
-    const loadReadNotifications = async () => {
-      const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      
-      const { data } = await supabase
-        .from("notification_read")
-        .select("notification_type, notification_id, read_at")
-        .eq("teacher_id", teacherId)
-        .gte("read_at", sevenDaysAgo.toISOString());
-
-      if (data) {
-        const readSet = new Set(
-          data.map((r) => `${r.notification_type}_${r.notification_id}`)
-        );
-        setReadNotifications(readSet);
-      }
-    };
-
-    loadReadNotifications();
-  }, [teacherId]);
-
-  // 알림 로드 함수 (재사용 가능하도록 분리)
-  const loadNotifications = useCallback(async () => {
-    if (!teacherId) return;
-
-    // 읽은 알림을 먼저 로드 (모든 읽은 알림 가져오기 - 7일 제한 제거)
-    const { data: readData, error: readError } = await supabase
-        .from("notification_read")
-        .select("notification_type, notification_id")
-      .eq("teacher_id", teacherId);
-
-    if (readError) {
-    }
-
-    // 데이터베이스에서 읽은 알림만 사용 (항상 최신 상태)
-    // readKey 생성 로직은 markAsRead와 동일해야 함
-    const currentReadSet = new Set<string>();
-    if (readData) {
-      readData.forEach((r) => {
-        let readKey: string;
-        if (r.notification_type === "new_checkpoint" || r.notification_type === "student_feedback") {
-          // notification_id가 이미 올바른 형식 (예: "new_checkpoint_${studentId}")
-          readKey = r.notification_id;
-        } else if (r.notification_type === "schedule") {
-          // "schedule_${schedule.id}" 형식
-          readKey = `schedule_${r.notification_id}`;
-        } else if (r.notification_type === "pending_student") {
-          // 고정 키
-          readKey = "pending_student_pending_students";
-        } else {
-          // 기본값: type_id 형식
-          readKey = `${r.notification_type}_${r.notification_id}`;
-        }
-        currentReadSet.add(readKey);
-      });
-    }
-    
-    // 상태 업데이트 (데이터베이스와 동기화)
-    setReadNotifications(currentReadSet);
-    
-      const notifs: Notification[] = [];
-
-      // 1. 오늘 스케줄 확인
-      const today = new Date();
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      
-      // Daily 숙제 알림은 제거 (선생님이 내주는 숙제이므로 알림 불필요)
-      // 필요시 나중에 추가 가능
-
-      // 2. 승인 대기 학생 확인
-      const { data: pendingStudents } = await supabase
-        .from("users")
-        .select("id, name")
-        .eq("role", "student")
-        .eq("approved", false);
-
-      if (pendingStudents && pendingStudents.length > 0) {
-        const readKey = `pending_student_pending_students`;
-        if (!currentReadSet.has(readKey)) {
-          notifs.push({
-            id: "pending_students",
-            type: "pending_student",
-            message: `승인 대기 학생 ${pendingStudents.length}명`,
-            link: "/admin",
-            count: pendingStudents.length,
-          });
-        }
-      }
-
-      // 3. 최근 24시간 내 새 체크포인트 확인 (1차, 2차, 3차 모두 포함)
-      const yesterday = new Date();
-      yesterday.setHours(yesterday.getHours() - 24);
-      const yesterdayStr = yesterday.toISOString();
-
-      const { data: newCheckpoints } = await supabase
-        .from("student_checkpoint_record")
-        .select(`
-          id,
-          created_at,
-          attempt_number,
-          paragraph,
-          passages!inner(id, title),
-          users!student_checkpoint_record_user_id_fkey(id, name)
-        `)
-        .gte("created_at", yesterdayStr)
-        .order("created_at", { ascending: false });
-
-      if (newCheckpoints && newCheckpoints.length > 0) {
-        // 학생별, 지문별로 그룹화하여 더 상세한 알림 제공
-        const byStudent: Record<string, { name: string; passages: Record<string, { title: string; attempts: number[] }> }> = {};
-        
-        newCheckpoints.forEach((cp: any) => {
-          const studentId = cp.users?.id;
-          const studentName = cp.users?.name || "학생";
-          const passageId = cp.passages?.id;
-          const passageTitle = cp.passages?.title || "지문";
-          const attemptNum = cp.attempt_number || 1;
-          
-          if (!byStudent[studentId]) {
-            byStudent[studentId] = {
-              name: studentName,
-              passages: {},
-            };
-          }
-          
-          if (!byStudent[studentId].passages[passageId]) {
-            byStudent[studentId].passages[passageId] = {
-              title: passageTitle,
-              attempts: [],
-            };
-          }
-          
-          if (!byStudent[studentId].passages[passageId].attempts.includes(attemptNum)) {
-            byStudent[studentId].passages[passageId].attempts.push(attemptNum);
-          }
-        });
-
-        // 각 학생별, 지문별, attempt별로 개별 알림 생성
-        Object.entries(byStudent).forEach(([studentId, studentData]) => {
-          Object.entries(studentData.passages).forEach(([passageId, passageData]) => {
-            passageData.attempts.forEach((attemptNum) => {
-              const readKey = `new_checkpoint_${studentId}_${passageId}_${attemptNum}`;
-              
-              if (!currentReadSet.has(readKey)) {
-                notifs.push({
-                  id: `new_checkpoint_${studentId}_${passageId}_${attemptNum}`,
-                  type: "new_checkpoint",
-                  message: `${studentData.name}님이 ${passageData.title}에 ${attemptNum}차 체크포인트를 작성했습니다`,
-                  link: `/admin/passages/${passageId}/results?student=${studentId}`,
-                  count: 1,
-                });
-              }
-            });
-          });
-        });
-      }
-
-      // 4. 최근 24시간 내 새 학생 피드백 확인
-      const { data: newFeedbacks } = await supabase
-        .from("student_feedback")
-        .select(`
-          id,
-          created_at,
-          teacher_viewed,
-          student_submission_id,
-          student_checkpoint_record!inner(
-            id,
-            passage_id,
-            paragraph,
-            attempt_number,
-            passages!inner(id, title),
-            users!student_checkpoint_record_user_id_fkey(id, name)
-          )
-        `)
-        .eq("teacher_viewed", false)
-        .gte("created_at", yesterdayStr)
-        .order("created_at", { ascending: false });
-
-      if (newFeedbacks && newFeedbacks.length > 0) {
-        // 각 학생별로 그룹화
-        const feedbacksByStudent = new Map();
-        newFeedbacks.forEach((feedback: any) => {
-          const studentId = feedback.student_checkpoint_record?.users?.id;
-          const studentName = feedback.student_checkpoint_record?.users?.name || "학생";
-          if (studentId) {
-            if (!feedbacksByStudent.has(studentId)) {
-              feedbacksByStudent.set(studentId, {
-                studentId,
-                studentName,
-                count: 0,
-                feedbacks: [],
-              });
-            }
-            const studentData = feedbacksByStudent.get(studentId);
-            studentData.count++;
-            studentData.feedbacks.push(feedback);
-          }
-        });
-
-        // 각 학생별로 개별 알림 생성
-        feedbacksByStudent.forEach((studentData, studentId) => {
-          const readKey = `student_feedback_${studentId}`;
-          if (!currentReadSet.has(readKey)) {
-            notifs.push({
-              id: `student_feedback_${studentId}`,
-              type: "student_feedback",
-              message: `${studentData.studentName}님이 ${studentData.count}개의 피드백을 작성했습니다`,
-              link: "/admin",
-              count: studentData.count,
-            });
-          }
-        });
-      }
-
-      setNotifications(notifs);
-  }, [teacherId]);
-
-  // 초기 로드 및 주기적 업데이트
-  useEffect(() => {
-    if (!teacherId) return;
-
-    loadNotifications();
-
-    // 30초마다 업데이트
-    const interval = setInterval(loadNotifications, 30000);
-    return () => clearInterval(interval);
-  }, [teacherId, loadNotifications]);
-
-  // 알림 창을 열 때마다 알림 다시 로드
-  useEffect(() => {
-    if (isOpen && teacherId) {
-      loadNotifications();
-    }
-  }, [isOpen, teacherId, loadNotifications]);
-
-  // 알림 읽음 처리
-  const markAsRead = async (notif: Notification, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (!teacherId) {
-      return;
-    }
-
-    // 즉시 UI에서 알림 제거 (낙관적 업데이트)
-    setNotifications((prev) => {
-      const filtered = prev.filter((n) => {
-        // 같은 타입이고 같은 ID인 경우 제거
-        if (n.type === notif.type && n.id === notif.id) {
-          return false;
-        }
-        return true;
-      });
-      return filtered;
-    });
-
-    // 읽은 알림 목록에 추가
-    // readKey는 loadNotifications에서 사용하는 형식과 정확히 동일해야 함
-    let readKey: string;
-    if (notif.type === "new_checkpoint") {
-      // loadNotifications에서는 "new_checkpoint_${studentId}_${passageId}_${attemptNum}" 형식 사용
-      // notif.id가 이미 해당 형식이므로 그대로 사용
-      readKey = notif.id;
-    } else if (notif.type === "student_feedback") {
-      // loadNotifications에서는 "student_feedback_${studentId}" 형식 사용
-      // notif.id가 이미 "student_feedback_${studentId}" 형식이므로 그대로 사용
-      readKey = notif.id;
-    } else if (notif.type === "schedule") {
-      // loadNotifications에서는 "schedule_${schedule.id}" 형식 사용
-      readKey = `schedule_${notif.id}`;
-    } else if (notif.type === "pending_student") {
-      // loadNotifications에서는 "pending_student_pending_students" 고정 키 사용
-      readKey = "pending_student_pending_students";
-    } else {
-      // 기본값: type_id 형식
-      readKey = `${notif.type}_${notif.id}`;
-    }
-    
-    setReadNotifications((prev) => {
-      const newSet = new Set(prev);
-      newSet.add(readKey);
-      return newSet;
-    });
-
-    try {
-      // 데이터베이스에 저장할 때는 notification_id에 notif.id를 그대로 저장
-      // readKey는 로컬 상태 관리용이고, DB에는 type과 id를 분리해서 저장
-      const { data, error } = await supabase
-        .from("notification_read")
-        .upsert({
-          teacher_id: teacherId,
-          notification_type: notif.type,
-          notification_id: notif.id,
-        }, {
-          onConflict: "teacher_id,notification_type,notification_id"
-        });
-      
-
-      if (error) {
-        // 에러 발생 시 다시 로드하여 상태 복구
-        loadNotifications();
-        alert("알림 삭제에 실패했습니다: " + error.message);
-        return;
-      }
-
-      
-      // 성공적으로 저장되었으므로 낙관적 업데이트 유지
-      // loadNotifications를 호출하지 않음 (낙관적 업데이트로 이미 UI가 업데이트됨)
-      // 주기적 업데이트(30초)나 알림 창을 다시 열 때 자동으로 동기화됨
-    } catch (err) {
-      // 에러 발생 시 다시 로드하여 상태 복구
-      loadNotifications();
-      alert("알림 삭제 중 오류가 발생했습니다.");
-    }
+type AlertRow = {
+  alert_id: string; submitted_at: string; student_id: string; student_name: string | null;
+  passage_id: string; passage_title: string | null;
+};
+type Notice = { id: string; kind: "passage_submission" | "pending_student"; message: string; link: string; count: number };
+const pageSize = 30;
+function notice(row: AlertRow): Notice {
+  const who = row.student_name ? row.student_name + " 학생이" : "학생이";
+  const params = new URLSearchParams({ passage: row.passage_id, alert: row.alert_id });
+  return { id: row.alert_id, kind: "passage_submission", count: 1,
+    message: `${who} 「${row.passage_title || "지문"}」에 체크포인트를 제출했습니다.`,
+    link: `/admin/students/${row.student_id}?${params}`,
   };
-
-  const totalCount = notifications.reduce((sum, notif) => sum + (notif.count || 1), 0);
-
-  return (
-    <div className={isMobile ? "relative" : "fixed top-4 right-4 z-50"}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`relative rounded-lg shadow-lg p-3 hover:shadow-xl transition-all border-2 ${isMobile ? 'p-2' : ''}`}
-        style={{ backgroundColor: '#F0EEEB', borderColor: '#13181B' }}
-      >
-        <svg
-          className={isMobile ? "w-5 h-5" : "w-6 h-6"}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          style={{ color: '#13181B' }}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-          />
-        </svg>
-        {totalCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
-            {totalCount > 9 ? "9+" : totalCount}
-          </span>
-        )}
-      </button>
-
-      {isOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
-          />
-          <div className={`absolute ${isMobile ? 'top-12 right-0' : 'top-14 right-0'} w-80 rounded-lg shadow-2xl z-50 max-h-96 overflow-y-auto`} style={{ backgroundColor: '#F0EEEB', border: '1px solid #CCD5DA' }}>
-            <div className="p-4" style={{ borderBottom: '1px solid #CCD5DA' }}>
-              <h3 className="font-bold" style={{ color: '#13181B' }}>알림</h3>
-            </div>
-            <div style={{ borderTop: '1px solid #CCD5DA' }}>
-              {notifications.length === 0 ? (
-                <div className="p-8 text-center text-sm" style={{ color: '#CCD5DA' }}>
-                  알림이 없습니다.
-                </div>
-              ) : (
-                notifications.map((notif) => (
-                  <div
-                    key={notif.id}
-                    className="group relative p-4 transition-colors flex items-start gap-3"
-                    style={{ borderBottom: '1px solid #CCD5DA' }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#CCD5DA'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                  >
-                    <div
-                      className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center"
-                      style={notif.type === "schedule" 
-                        ? { backgroundColor: '#CCD5DA' }
-                          : notif.type === "pending_student"
-                        ? { backgroundColor: '#FFBF65' }
-                        : { backgroundColor: '#FD8973' }
-                      }
-                    >
-                      {notif.type === "schedule" && (
-                        <svg
-                          className="w-5 h-5"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          style={{ color: '#13181B' }}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                          />
-                        </svg>
-                      )}
-                      {notif.type === "pending_student" && (
-                        <svg
-                          className="w-5 h-5"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          style={{ color: '#13181B' }}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                          />
-                        </svg>
-                      )}
-                      {notif.type === "new_checkpoint" && (
-                        <svg
-                          className="w-5 h-5"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          style={{ color: '#13181B' }}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                          />
-                        </svg>
-                      )}
-                      {notif.type === "student_feedback" && (
-                        <svg
-                          className="w-5 h-5"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          style={{ color: '#13181B' }}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                          />
-                        </svg>
-                      )}
-                    </div>
-                    <Link
-                      href={notif.link}
-                      onClick={() => setIsOpen(false)}
-                      className="flex-1 min-w-0"
-                      style={{ pointerEvents: 'auto' }}
-                    >
-                      <p className="text-sm font-medium" style={{ color: '#13181B' }}>{notif.message}</p>
-                      {notif.type === "schedule" && notif.scheduleTime && (
-                        <p className="text-xs mt-1" style={{ color: '#CCD5DA' }}>
-                          {notif.scheduleTime}
-                        </p>
-                      )}
-                      {notif.count && notif.count > 1 && (
-                        <p className="text-xs mt-1" style={{ color: '#CCD5DA' }}>
-                          {notif.count}개 항목
-                        </p>
-                      )}
-                    </Link>
-                    <div className="flex items-center gap-2 flex-shrink-0" style={{ zIndex: 10, position: 'relative' }}>
-                      <Link
-                        href={notif.link}
-                        onClick={() => setIsOpen(false)}
-                        className="p-1 hover:bg-gray-200 rounded transition-colors"
-                        title="이동"
-                        style={{ pointerEvents: 'auto' }}
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          style={{ color: '#13181B' }}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5l7 7-7 7"
-                          />
-                        </svg>
-                      </Link>
-                      <button
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          markAsRead(notif, e);
-                        }}
-                        className="p-1 rounded transition-colors"
-                        style={{ 
-                          backgroundColor: 'transparent',
-                          zIndex: 20,
-                          position: 'relative',
-                          pointerEvents: 'auto',
-                          cursor: 'pointer'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#FD8973'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                        title="알림 지우기"
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          style={{ color: '#13181B', pointerEvents: 'none' }}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M6 18L18 6M6 6l12 12"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
 }
+const key = (item: Notice) => item.kind + ":" + item.id;
 
+export default function AdminNotificationBar({ teacherId }: { teacherId: string }) {
+  const [open, setOpen] = useState(false);
+  const [alerts, setAlerts] = useState<Notice[]>([]);
+  const [pending, setPending] = useState<Notice | null>(null);
+  const [more, setMore] = useState(false);
+  const [toast, setToast] = useState<Notice | null>(null);
+  const [issue, setIssue] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [limit, setLimit] = useState(pageSize);
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick(n => n + 1), []);
+  const newest = useRef("");
+  const dismissed = useRef(new Set<string>());
+  const saving = useRef(new Set<string>());
+  const [saveIssue, setSaveIssue] = useState("");
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 120); };
+    const source = { schema: "public", table: "passage_submission_alerts" };
+    const channel = supabase.channel("staff-checkpoint-inbox-" + teacherId)
+      .on("postgres_changes", { ...source, event: "INSERT" }, schedule)
+      .subscribe(status => { if (status === "SUBSCRIBED") schedule(); });
+    const onVisible = () => { if (!document.hidden) schedule(); };
+    const poll = setInterval(onVisible, 30000);
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer); clearInterval(poll); void supabase.removeChannel(channel);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [teacherId, refresh]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    async function load() {
+      const [inbox, students, receipt] = await Promise.all([
+        supabase.rpc("unread_passage_alerts").order("submitted_at", { ascending: false })
+          .order("alert_id", { ascending: false }).range(0, limit).abortSignal(signal).returns<AlertRow[]>(),
+        supabase.from("users").select("id", { count: "exact", head: true })
+          .eq("role", "student").eq("approved", false).abortSignal(signal),
+        supabase.from("notification_read").select("id").eq("teacher_id", teacherId)
+          .eq("notification_type", "pending_student").eq("notification_id", "pending_students").limit(1).abortSignal(signal),
+      ]);
+      if (signal.aborted) return;
+      if (inbox.error || !Array.isArray(inbox.data)) setIssue("체크포인트 알림을 불러오지 못했습니다.");
+      else {
+        setIssue("");
+        const visible = inbox.data.slice(0, limit).map(notice).filter(n => !dismissed.current.has(key(n)));
+        setAlerts(visible); setMore(inbox.data.length > limit); setLoaded(true);
+        const first = inbox.data[0];
+        if (first) {
+          const cursor = first.submitted_at + "/" + first.alert_id;
+          const storageKey = "passage-toast:" + teacherId;
+          try { newest.current ||= sessionStorage.getItem(storageKey) || ""; } catch { /* tab storage is optional */ }
+          if (cursor > newest.current) {
+            newest.current = cursor;
+            try { sessionStorage.setItem(storageKey, cursor); } catch { /* use the in-memory cursor */ }
+            const item = notice(first);
+            if (!dismissed.current.has(key(item))) setToast(item);
+          }
+        }
+        setToast(previous => previous && visible.some(n => key(n) === key(previous)) ? previous : null);
+      }
+      if (!students.error && !receipt.error) {
+        const count = students.count ?? 0;
+        setPending(count && !receipt.data?.length && !dismissed.current.has("pending_student:pending_students")
+          ? { id: "pending_students", kind: "pending_student", message: `승인 대기 학생 ${count}명`, count, link: "/admin" } : null);
+      }
+    }
+    void load().catch(() => { if (!signal.aborted) setIssue("알림을 불러오지 못했습니다."); });
+    return () => controller.abort();
+  }, [teacherId, tick, limit]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = setTimeout(() => setToast(null), 9000);
+    return () => clearTimeout(timeout);
+  }, [toast]);
+  async function read(item: Notice) {
+    const id = key(item);
+    if (saving.current.has(id) || dismissed.current.has(id)) return;
+    saving.current.add(id);
+    try {
+      const { error } = await supabase.from("notification_read").upsert({
+        teacher_id: teacherId, notification_type: item.kind, notification_id: item.id,
+      }, { onConflict: "teacher_id,notification_type,notification_id", ignoreDuplicates: true });
+      if (error) throw error;
+      dismissed.current.add(id);
+      setAlerts(items => items.filter(n => key(n) !== id));
+      if (item.kind === "pending_student") setPending(null);
+      setToast(prev => prev && key(prev) === id ? null : prev);
+      setSaveIssue(""); refresh();
+    } catch { setSaveIssue("읽음 상태를 저장하지 못했습니다. 알림함에서 다시 시도해 주세요."); }
+    finally { saving.current.delete(id); }
+  }
+  function visit(item: Notice) {
+    setOpen(false); setToast(null);
+    if (item.kind !== "pending_student") void read(item);
+  }
+  const items = pending ? [...alerts, pending] : alerts;
+  const count = alerts.length + (pending?.count ?? 0);
+  return <div className="fixed right-[4.4rem] top-4 z-[52] text-[#13181B] lg:right-4">
+    <button type="button" aria-label={`알림함, 안 읽은 알림 ${more ? count + "개 이상" : count + "개"}`} aria-expanded={open}
+      onClick={() => { setOpen(!open); setToast(null); if (!open) refresh(); }}
+      className="relative rounded-lg border-2 border-[#13181B] bg-[#F0EEEB] p-2 shadow-md lg:p-3">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5 lg:h-6 lg:w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M18 8a6 6 0 10-12 0v5l-2 4h16l-2-4zM10 20a2 2 0 004 0"/>
+      </svg>
+      {count > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{count > 9 ? "9+" : count}</span>}
+    </button>
+    {!open && toast && <div role="status" className="fixed right-3 top-[4.5rem] flex w-[min(21rem,calc(100vw-1.5rem))] gap-2 rounded-xl border border-[#c8d8cf] bg-white p-4 shadow-lg">
+      <Link className="flex-1" href={toast.link} onClick={() => visit(toast)}>
+        <strong className="text-sm text-[#346353]">새 체크포인트 알림</strong><p className="mt-1 text-sm">{toast.message}</p>
+      </Link><button aria-label="팝업 닫기" className="self-start px-2" onClick={() => setToast(null)}>×</button>
+    </div>}
+    {open && <>
+      <button aria-label="알림함 닫기" className="fixed inset-0 cursor-default" onClick={() => setOpen(false)}/>
+      <section aria-label="관리자 알림함" className="fixed right-3 top-[4.5rem] max-h-[65vh] w-[min(23rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-[#CCD5DA] bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#ddd] px-4 py-3"><h2 className="font-bold">알림</h2><button aria-label="닫기" onClick={() => setOpen(false)}>닫기</button></div>
+        {issue && <p role="alert" className="p-3 text-sm">{issue} <button className="underline" onClick={refresh}>다시 불러오기</button></p>}
+        {items.length === 0 && !issue && <p className="p-5 text-sm text-gray-600">{loaded ? "안 읽은 알림이 없습니다." : "알림을 불러오는 중…"}</p>}
+        {items.map(item => <div key={key(item)} className="flex items-center gap-2 border-b border-[#eee] px-4 py-3 text-sm">
+          <Link href={item.link} onClick={() => visit(item)} className="flex-1 font-medium hover:underline">{item.message}</Link>
+          <button onClick={() => void read(item)} className="shrink-0 rounded border border-gray-300 px-2 py-1 text-xs">읽음</button>
+        </div>)}
+        {more && <button className="w-full p-3 text-sm underline" onClick={() => setLimit(n => n + pageSize)}>이전 알림 더 보기</button>}
+      </section>
+    </>}
+    {saveIssue && <p role="alert" className="fixed right-3 bottom-4 rounded-lg bg-white p-3 text-sm shadow">{saveIssue}</p>}
+  </div>;
+}

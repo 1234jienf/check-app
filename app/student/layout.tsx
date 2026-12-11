@@ -141,7 +141,6 @@ export default function StudentLayout({
     { href: selectedSubject === "english" ? "/student/english" : "/student/korean", label: "자료 선택", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "지문 카테고리 선택" },
     ...(selectedSubject === "english" ? [{ href: "/student/materials", label: "자료실", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "영어 단어장/문장" }] : []),
     { href: "/student/my-checkpoints", label: "내 체크포인트", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "작성한 체크포인트 확인" },
-    { href: "/student/daily-homework", label: "일별 숙제 체크", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "일별 학습 계획 및 체크" },
     { href: "/student/questions", label: "질문 게시판", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "문제 질문 및 답변" },
     { href: "/student/announcements", label: "공지사항", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "공지사항 확인" },
   ];
@@ -160,11 +159,6 @@ export default function StudentLayout({
     // /student/my-checkpoints는 정확히 일치할 때만
     if (href === "/student/my-checkpoints") {
       return pathname === "/student/my-checkpoints";
-    }
-    
-    // /student/daily-homework는 정확히 일치할 때만
-    if (href === "/student/daily-homework") {
-      return pathname === "/student/daily-homework";
     }
     
     // /student/announcements는 정확히 일치하거나 하위 경로일 때만

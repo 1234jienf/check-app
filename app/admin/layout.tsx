@@ -14,7 +14,7 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [isTeacher, setIsTeacher] = useState<boolean | null>(null);
+  const [staffId, setStaffId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<"korean" | "english">("korean");
@@ -71,7 +71,7 @@ export default function AdminLayout({
       
       if (!active) return;
       if (!user) {
-        setIsTeacher(false);
+        setStaffId(null);
         router.replace("/login");
         return;
       }
@@ -84,12 +84,12 @@ export default function AdminLayout({
 
       if (!active) return;
       if (currentUser?.role !== "teacher" || !currentUser.approved) {
-        setIsTeacher(false);
+        setStaffId(null);
         router.replace("/login");
         return;
       }
 
-      setIsTeacher(true);
+      setStaffId(user.id);
       setLoading(false);
     };
 
@@ -98,7 +98,7 @@ export default function AdminLayout({
     return () => { active = false; window.removeEventListener("focus", checkRole); };
   }, [router, pathname]);
 
-  if (loading || !isTeacher) {
+  if (loading || !staffId) {
     return (
       <div className="flex items-center justify-center h-screen" style={{ backgroundColor: '#F0EEEB' }}>
         <div className="text-center">
@@ -136,9 +136,6 @@ export default function AdminLayout({
     { href: "/admin/passages", label: selectedSubject === "korean" ? "국어 지문" : "영어 지문", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: selectedSubject === "korean" ? "수능 국어 지문 관리" : "수능 영어 지문 관리" },
     ...(selectedSubject === "english" ? [{ href: "/admin/materials", label: "자료실", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "영어 단어장/문장" }] : []),
     { href: "/admin/my-checkpoints", label: "내 체크포인트", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "내가 작성한 체크포인트" },
-    { href: "/admin/daily-homework", label: "일별 숙제 체크", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "학생별 일별 숙제 확인" },
-    { href: "/admin/schedule", label: "Daily 숙제 관리", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "학생들에게 내줄 공통 일별 숙제" },
-    ...(selectedSubject === "english" ? [{ href: "/admin/daily-test-grading", label: "Daily 시험 채점", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "구문/지문 해석 시험 채점" }] : []),
     { href: "/admin/questions", label: "질문 게시판", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: selectedSubject === "korean" ? "국어 질문 답변" : "영어 질문 답변" },
     { href: "/admin/announcements", label: "공지사항", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "공지사항 작성 및 관리" },
   ];
@@ -166,20 +163,10 @@ export default function AdminLayout({
       return pathname === "/admin/my-checkpoints";
     }
     
-    // /admin/daily-homework는 정확히 일치할 때만
-    if (href === "/admin/daily-homework") {
-      return pathname === "/admin/daily-homework";
-    }
-    
     // /admin/materials는 정확히 일치하거나 하위 경로
     if (href === "/admin/materials") {
       return pathname === "/admin/materials" || pathname.startsWith("/admin/materials/");
     }
-    // /admin/daily-test-grading는 정확히 일치
-    if (href === "/admin/daily-test-grading") {
-      return pathname === "/admin/daily-test-grading";
-    }
-    
     // /admin은 정확히 일치할 때만
     if (href === "/admin") {
       return pathname === "/admin";
@@ -213,7 +200,6 @@ export default function AdminLayout({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <AdminNotificationBar isMobile={true} />
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-lg shadow-sm transition-all"
@@ -505,9 +491,7 @@ export default function AdminLayout({
 
       {/* 메인 컨텐츠 */}
       <main className="flex-1 pt-16 lg:pt-0 lg:ml-72 relative" style={{ backgroundColor: '#F0EEEB' }}>
-        <div className="hidden lg:block">
-          <AdminNotificationBar isMobile={false} />
-        </div>
+        <AdminNotificationBar key={staffId} teacherId={staffId} />
         
         {children}
       </main>

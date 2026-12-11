@@ -3,7 +3,6 @@
 import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { useEffect, useState } from "react";
 import { feedbackCategory } from "@/lib/passageFeedback";
-import StudentLearningHistory from "@/components/StudentLearningHistory";
 import { supabase } from "@/lib/supabase";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -13,6 +12,7 @@ export default function StudentDetail() {
   const search = useSearchParams();
   const router = useRouter();
   const passageId = search.get("passage");
+  const alertId = search.get("alert");
 
   const [checkpoints, setCheckpoints] = useState<any[]>([]);
   const [passage, setPassage] = useState<any>(null);
@@ -134,7 +134,7 @@ export default function StudentDetail() {
       }
     };
     load();
-  }, [studentId, passageId]);
+  }, [studentId, passageId, alertId]);
 
   // 학생 과목 업데이트
   const updateStudentSubjects = async () => {
@@ -602,9 +602,6 @@ export default function StudentDetail() {
         <div className="mt-6 bg-white/80 backdrop-blur-sm border border-white/20 rounded-2xl p-6 shadow-xl text-center">
           <p className="text-gray-500 text-lg">이 학생은 아직 아무것도 제출하지 않았습니다.</p>
         </div>
-      )}
-      {typeof studentId === "string" && studentInfo?.id === studentId && (
-        <StudentLearningHistory key={studentId} student={studentId} name={studentInfo.name} />
       )}
       </div>
     </div>

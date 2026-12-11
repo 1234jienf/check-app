@@ -3,7 +3,6 @@
 import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { useEffect, useState, useCallback } from "react";
 import { compareStudentPassages } from "@/lib/examMonth";
-import StudentLearningHistory from "@/components/StudentLearningHistory";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -973,7 +972,7 @@ export default function AdminPage() {
                         {!isEditing && (
                           <button
                             onClick={async () => {
-                              if (!confirm(`${s.name} 학생을 탈퇴시키시겠습니까?\n\n이 작업은 되돌릴 수 없으며, 다음 데이터가 모두 삭제됩니다:\n- 작성한 질문 및 댓글\n- 체크포인트 기록\n- 일별 숙제 기록\n- 시험 결과`)) {
+                              if (!confirm(`${s.name} 학생을 탈퇴시키시겠습니까?\n\n이 작업은 되돌릴 수 없으며, 다음 데이터가 모두 삭제됩니다:\n- 작성한 질문 및 댓글\n- 체크포인트 기록\n- 이전 학습 기록\n- 시험 결과`)) {
                                 return;
                               }
                               
@@ -1671,10 +1670,6 @@ export default function AdminPage() {
               )}
             </div>
             </div>
-            {selectedStudentId && approvedStudents.some(s => s.id === selectedStudentId) && (
-              <StudentLearningHistory key={selectedStudentId} student={selectedStudentId}
-                name={approvedStudents.find(s => s.id === selectedStudentId)?.name} />
-            )}
           </div>
         )}
       </div>
