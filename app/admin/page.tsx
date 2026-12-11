@@ -3,6 +3,7 @@
 import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { useEffect, useState, useCallback } from "react";
 import { compareStudentPassages } from "@/lib/examMonth";
+import StudentLearningHistory from "@/components/StudentLearningHistory";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1667,6 +1668,10 @@ export default function AdminPage() {
                     <p className="text-lg" style={{ color: '#13181B', opacity: 0.8 }}>체크포인트가 없습니다.</p>
                   </div>
                 )
+              )}
+              {selectedStudentId && approvedStudents.some(s => s.id === selectedStudentId) && (
+                <StudentLearningHistory key={selectedStudentId} student={selectedStudentId}
+                  name={approvedStudents.find(s => s.id === selectedStudentId)?.name} />
               )}
             </div>
             </div>
