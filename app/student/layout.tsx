@@ -43,6 +43,7 @@ export default function StudentLayout({
         .from("users")
         .select("name")
         .eq("role", "teacher")
+        .eq("is_assistant", false)
         .limit(1)
         .maybeSingle();
       

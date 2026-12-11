@@ -519,7 +519,6 @@ export default function AdminPassageDetail() {
 
             <div className="flex flex-col gap-3">
               {checkpoints.map((cp: any) => {
-                const isMyCheckpoint = currentUserId && cp.teacher_id === currentUserId;
                 const isEditing = editingCheckpointId === cp.id;
                 const categoryBg = cp.category === "거시" ? '#E8F0F8' : cp.category === "미시" ? '#FFF5E8' : '#FFFFFF';
                 
@@ -634,7 +633,7 @@ export default function AdminPassageDetail() {
                       </div>
                       {!isEditing && (
                         <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                          {isMyCheckpoint && (
+                          {currentUserId && (
                             <button
                               onClick={() => {
                                 setEditingCheckpointId(cp.id);
@@ -652,7 +651,7 @@ export default function AdminPassageDetail() {
                               </svg>
                             </button>
                           )}
-                          {isMyCheckpoint && (
+                          {currentUserId && (
                             <button
                               onClick={async () => {
                                 if (!confirm("정말 삭제하시겠습니까?")) return;
@@ -1042,14 +1041,13 @@ function ParagraphSubmissions({
                                       {comments[submission.id] && comments[submission.id].length > 0 && (
                                         <div className="space-y-2 mb-2">
                                           {comments[submission.id].map((comment: any) => {
-                                            const isMyComment = currentUserId && comment.teacher_id === currentUserId;
                                             const isEditing = editingCommentId === comment.id;
                                             
                                             return (
                                               <div key={comment.id} className="p-3 rounded text-xs border-l-2" style={{ borderLeftColor: categoryColor, backgroundColor: '#F9F9F9' }}>
                                                 <div className="flex items-center justify-between mb-1">
                                                   <div className="font-semibold" style={{ color: '#13181B' }}>선생님</div>
-                                                  {isMyComment && !isEditing && (
+                                                  {currentUserId && !isEditing && (
                                                     <div className="flex gap-2">
                                                       <button
                                                         onClick={() => {
@@ -1298,9 +1296,9 @@ function ParagraphWithHighlights({
   currentUserId: string | null;
   onHighlightClick?: (cp: any) => void;
 }) {
-  // 본인이 작성한 체크포인트만 필터링
+  // 공동 관리하는 체크포인트의 표시 범위
   const myCheckpoints = checkpoints.filter((cp: any) => 
-    currentUserId && cp.teacher_id === currentUserId && cp.highlight_start != null && cp.highlight_end != null
+    currentUserId && cp.highlight_start != null && cp.highlight_end != null
   );
 
   if (myCheckpoints.length === 0) {

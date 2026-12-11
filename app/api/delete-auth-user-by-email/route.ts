@@ -1,34 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-// 빌드 시점에는 환경 변수가 없을 수 있으므로 런타임에만 클라이언트 생성
-function getSupabaseAdmin() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  
-  if (!supabaseUrl || !supabaseServiceKey) {
-    throw new Error('Supabase 환경 변수가 설정되지 않았습니다.');
-  }
-  
-  return createClient(supabaseUrl, supabaseServiceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false
-    }
-  });
-}
+import { authorizeAccountAdmin } from "@/lib/authorizeAccountAdmin";
 
 export async function POST(request: NextRequest) {
   try {
-    // Service Role Key 확인
-    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      return NextResponse.json(
-        { error: 'SUPABASE_SERVICE_ROLE_KEY가 설정되지 않았습니다. 환경 변수를 확인해주세요.' },
-        { status: 500 }
-      );
-    }
-
-    const supabaseAdmin = getSupabaseAdmin();
+    const { service: supabaseAdmin, error: denied } = await authorizeAccountAdmin(request);
+    if (denied) return denied;
 
     const { email } = await request.json();
 
@@ -65,6 +41,11 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       );
     }
+
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("users").select("role").eq("id", user.id).maybeSingle();
+    if (profileError) return NextResponse.json({ error: "회원 정보를 확인할 수 없습니다." }, { status: 500 });
+    if (profile) return NextResponse.json({ error: "회원 프로필이 있는 계정입니다. 학생 관리에서 확인해 주세요." }, { status: 409 });
 
     console.log(`Auth 사용자 삭제 시도: ${email} (ID: ${user.id})`);
 

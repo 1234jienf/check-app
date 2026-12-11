@@ -346,7 +346,6 @@ export default function AdminHomeworkCalendar() {
     const { data: teacherHomeworkList } = await supabase
       .from("teacher_homework")
       .select("*")
-      .eq("teacher_id", teacherId)
       .eq("subject", selectedSubject)
       .gte("homework_date", startDate.toISOString().split("T")[0])
       .lte("homework_date", endDate.toISOString().split("T")[0]);

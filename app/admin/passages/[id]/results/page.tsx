@@ -701,14 +701,13 @@ export default function PassageResults() {
                                         {comments[checkpoint.id] && comments[checkpoint.id].length > 0 && (
                                           <div className="space-y-2 mb-2">
                                             {comments[checkpoint.id].map((comment: any) => {
-                                              const isMyComment = currentUserId && comment.teacher_id === currentUserId;
                                               const isEditing = editingCommentId === comment.id;
                                               
                                               return (
                                                 <div key={comment.id} className="p-3 rounded-lg shadow-sm border-l-2" style={{ backgroundColor: '#F0EEEB', borderLeftColor: '#13181B' }}>
                                                   <div className="flex items-center justify-between mb-1">
                                                     <div className="font-semibold" style={{ color: '#13181B' }}>선생님</div>
-                                                    {isMyComment && !isEditing && (
+                                                    {currentUserId && !isEditing && (
                                                       <div className="flex gap-2">
                                                         <button
                                                           onClick={() => {

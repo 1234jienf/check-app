@@ -792,10 +792,12 @@ export default function AdminPage() {
                       }
                       
                       try {
+                        const { data: { session } } = await supabase.auth.getSession();
                         const response = await fetch('/api/delete-auth-user-by-email', {
                           method: 'POST',
                           headers: {
                             'Content-Type': 'application/json',
+                            Authorization: `Bearer ${session?.access_token ?? ''}`,
                           },
                           body: JSON.stringify({ email }),
                         });
@@ -982,10 +984,12 @@ export default function AdminPage() {
                                 // 1) Supabase Auth에서 사용자 삭제
                                 let authDeleted = false;
                                 try {
+                                  const { data: { session } } = await supabase.auth.getSession();
                                   const deleteAuthResponse = await fetch('/api/delete-auth-user', {
                                     method: 'POST',
                                     headers: {
                                       'Content-Type': 'application/json',
+                                      Authorization: `Bearer ${session?.access_token ?? ''}`,
                                     },
                                     body: JSON.stringify({ userId: s.id }),
                                   });
@@ -994,6 +998,10 @@ export default function AdminPage() {
                                     authDeleted = true;
                                   } else {
                                     const authError = await deleteAuthResponse.json();
+                                    if ([401, 403, 409].includes(deleteAuthResponse.status)) {
+                                      alert(authError.error);
+                                      return;
+                                    }
                                     // Service Role Key가 없으면 경고만 표시
                                     if (authError.error?.includes('SUPABASE_SERVICE_ROLE_KEY')) {
                                       alert(`⚠️ 경고: Auth 사용자 삭제 실패\n\nService Role Key가 설정되지 않아 Auth 사용자를 자동 삭제할 수 없습니다.\n\nSupabase 대시보드에서 수동으로 삭제해주세요:\n1. Authentication > Users\n2. 이메일: ${s.email}\n3. 삭제\n\nusers 테이블 삭제는 계속 진행됩니다.`);

@@ -121,8 +121,8 @@ export default function TeacherHomeworkCalendar() {
 
       try {
         const [vocabData, sentenceData] = await Promise.all([
-          supabase.from("english_vocabulary").select("*").eq("teacher_id", teacherId).order("created_at", { ascending: false }),
-          supabase.from("english_sentence_examples").select("*").eq("teacher_id", teacherId).order("created_at", { ascending: false }),
+          supabase.from("english_vocabulary").select("*").order("created_at", { ascending: false }),
+          supabase.from("english_sentence_examples").select("*").order("created_at", { ascending: false }),
         ]);
 
         if (!vocabData.error && vocabData.data) {
@@ -151,7 +151,6 @@ export default function TeacherHomeworkCalendar() {
       const { data, error } = await supabase
         .from("teacher_homework")
         .select("*")
-        .eq("teacher_id", teacherId)
         .gte("homework_date", startDate.toISOString().split("T")[0])
         .lte("homework_date", endDate.toISOString().split("T")[0])
         .order("homework_date", { ascending: true });
@@ -232,7 +231,6 @@ export default function TeacherHomeworkCalendar() {
       const studentIds = studentSelectionMode === "all" ? null : formData.student_ids;
 
       const homeworkData: any = {
-        teacher_id: teacherId,
         homework_date: formatDate(selectedDate),
         subject: formData.subject,
         content: formData.subject === "korean" ? formData.content.trim() : null,
@@ -284,7 +282,7 @@ export default function TeacherHomeworkCalendar() {
           // 기존 숙제가 없으면 새로 추가
           const { error: insertError } = await supabase
           .from("teacher_homework")
-          .insert(homeworkData);
+          .insert({ ...homeworkData, teacher_id: teacherId });
           
           error = insertError;
           
@@ -324,7 +322,6 @@ export default function TeacherHomeworkCalendar() {
     const { data } = await supabase
       .from("teacher_homework")
       .select("*")
-      .eq("teacher_id", teacherId)
       .gte("homework_date", startDate.toISOString().split("T")[0])
       .lte("homework_date", endDate.toISOString().split("T")[0])
       .order("homework_date", { ascending: true });

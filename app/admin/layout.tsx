@@ -65,23 +65,27 @@ export default function AdminLayout({
   };
 
   useEffect(() => {
+    let active = true;
     const checkRole = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       
+      if (!active) return;
       if (!user) {
-        router.push("/login");
+        setIsTeacher(false);
+        router.replace("/login");
         return;
       }
 
       const { data: currentUser } = await supabase
         .from("users")
-        .select("role")
+        .select("role, approved")
         .eq("id", user.id)
         .single();
 
-      if (currentUser?.role !== "teacher") {
-        alert("관리자 권한이 필요합니다. 선생님 계정으로 로그인해주세요.");
-        router.push("/categories");
+      if (!active) return;
+      if (currentUser?.role !== "teacher" || !currentUser.approved) {
+        setIsTeacher(false);
+        router.replace("/login");
         return;
       }
 
@@ -89,8 +93,10 @@ export default function AdminLayout({
       setLoading(false);
     };
 
-    checkRole();
-  }, [router]);
+    void checkRole();
+    window.addEventListener("focus", checkRole);
+    return () => { active = false; window.removeEventListener("focus", checkRole); };
+  }, [router, pathname]);
 
   if (loading || !isTeacher) {
     return (
@@ -126,6 +132,7 @@ export default function AdminLayout({
 
   const menuItems: Array<{ href: string; label: string; icon: { black: string; white: string }; description: string; color?: string }> = [
     { href: "/admin", label: "학생 관리", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "학생 승인 및 관리", color: '#13181B' },
+    { href: "/admin/assistants", label: "조교 권한 관리", icon: { black: "/queen_black.svg", white: "/queen_white.svg" }, description: "조교 계정 지정 및 해제" },
     { href: "/admin/passages", label: selectedSubject === "korean" ? "국어 지문" : "영어 지문", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: selectedSubject === "korean" ? "수능 국어 지문 관리" : "수능 영어 지문 관리" },
     ...(selectedSubject === "english" ? [{ href: "/admin/materials", label: "자료실", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "영어 단어장/문장" }] : []),
     { href: "/admin/my-checkpoints", label: "내 체크포인트", icon: { black: "/pawn_black.svg", white: "/pawn_white.svg" }, description: "내가 작성한 체크포인트" },

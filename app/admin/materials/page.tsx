@@ -68,7 +68,6 @@ export default function MaterialsPage() {
         const { data, error } = await supabase
           .from("english_vocabulary")
           .select("*")
-          .eq("teacher_id", teacherId)
           .order("created_at", { ascending: false });
 
         if (!error && data) {
@@ -78,7 +77,6 @@ export default function MaterialsPage() {
         const { data, error } = await supabase
           .from("english_sentence_examples")
           .select("*")
-          .eq("teacher_id", teacherId)
           .order("created_at", { ascending: false });
 
         if (!error && data) {
