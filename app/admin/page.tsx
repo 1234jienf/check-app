@@ -1669,12 +1669,12 @@ export default function AdminPage() {
                   </div>
                 )
               )}
-              {selectedStudentId && approvedStudents.some(s => s.id === selectedStudentId) && (
-                <StudentLearningHistory key={selectedStudentId} student={selectedStudentId}
-                  name={approvedStudents.find(s => s.id === selectedStudentId)?.name} />
-              )}
             </div>
             </div>
+            {selectedStudentId && approvedStudents.some(s => s.id === selectedStudentId) && (
+              <StudentLearningHistory key={selectedStudentId} student={selectedStudentId}
+                name={approvedStudents.find(s => s.id === selectedStudentId)?.name} />
+            )}
           </div>
         )}
       </div>
