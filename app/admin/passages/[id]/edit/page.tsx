@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { readingLayout, inReadingLayout } from "@/lib/readingSections";
 import { supabase } from "@/lib/supabase";
+import { CheckpointDeleteButton } from "@/components/CheckpointDeleteButton";
 import { useParams } from "next/navigation";
 
 export default function EditPassage() {
@@ -59,11 +60,9 @@ export default function EditPassage() {
     loadCheckpoints();
   };
 
-  // 체크포인트 삭제
-  const deleteCheckpoint = async (cpId: string) => {
-    await supabase.from("checkpoints").delete().eq("id", cpId);
-    loadCheckpoints();
-  };
+  function handleCheckpointDeleted(checkpointId: string) {
+    setCheckpoints((rows) => rows.filter((row) => row.id !== checkpointId));
+  }
 
   return (
     <div className="p-10 max-w-xl mx-auto flex flex-col gap-6">
@@ -92,17 +91,14 @@ export default function EditPassage() {
                   {groupedByParagraph[Number(paraNum)].map((cp: any) => (
                     <div
                       key={cp.id}
-                      className="p-3 border rounded flex justify-between items-center"
+                      className="p-3 border rounded flex justify-between items-center gap-2"
                     >
-                      <span>
+                      <span className="min-w-0 break-words">
                         {cp.order_num}. {cp.text}
                       </span>
-                      <button
-                        className="text-red-500"
-                        onClick={() => deleteCheckpoint(cp.id)}
-                      >
-                        삭제
-                      </button>
+                      {typeof id === "string" && (
+                        <CheckpointDeleteButton passageId={id} checkpoint={cp} onDeleted={handleCheckpointDeleted} />
+                      )}
                     </div>
                   ))}
                 </div>

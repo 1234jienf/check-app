@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PassageVocabulary } from "@/components/PassageVocabulary";
+import { CheckpointDeleteButton } from "@/components/CheckpointDeleteButton";
 import { displayParagraph, hasLiteraryLines } from "@/lib/literaryText";
 import React from "react";
 
@@ -27,6 +28,12 @@ export default function AdminPassageDetail() {
   const [editCheckpointText, setEditCheckpointText] = useState<string>("");
   const [editCheckpointCategory, setEditCheckpointCategory] = useState<string>("미시");
   const [selectedCheckpoint, setSelectedCheckpoint] = useState<any | null>(null);
+
+  function handleCheckpointDeleted(checkpointId: string) {
+    setCheckpoints((rows) => rows.filter((row) => row.id !== checkpointId));
+    setSelectedCheckpoint((row: any) => row?.id === checkpointId ? null : row);
+    setEditingCheckpointId((editing) => editing === checkpointId ? null : editing);
+  }
 
   // 카테고리 키워드 체크 (영어로 변경)
   const isCategoryKeyword = (str: string) => {
@@ -368,7 +375,7 @@ export default function AdminPassageDetail() {
 
         <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
           {/* 왼쪽: 지문 내용 및 체크포인트 관리 */}
-          <div className="flex-1 w-full">
+          <div className="min-w-0 flex-1 w-full">
             <div className="flex flex-wrap gap-2 md:gap-3 mb-4 md:mb-6">
               <Link
                 href={`/admin/passages/${id}/edit-metadata`}
@@ -531,8 +538,8 @@ export default function AdminPassageDetail() {
                     }}
                     key={cp.id}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1 break-words">
                         {isEditing ? (
                           <div className="space-y-2">
                             <div className="flex gap-2 mb-2">
@@ -566,7 +573,7 @@ export default function AdminPassageDetail() {
                               rows={3}
                               style={{ backgroundColor: '#FFFFFF', color: '#13181B' }}
                             />
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 onClick={async () => {
                                   const { error } = await supabase
@@ -608,6 +615,7 @@ export default function AdminPassageDetail() {
                               >
                                 취소
                               </button>
+                              <CheckpointDeleteButton passageId={id} checkpoint={cp} onDeleted={handleCheckpointDeleted} />
                             </div>
                           </div>
                         ) : (
@@ -632,7 +640,7 @@ export default function AdminPassageDetail() {
                         )}
                       </div>
                       {!isEditing && (
-                        <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex shrink-0 items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                           {currentUserId && (
                             <button
                               onClick={() => {
@@ -640,7 +648,7 @@ export default function AdminPassageDetail() {
                                 setEditCheckpointText(cp.text);
                                 setEditCheckpointCategory(cp.category || "미시");
                               }}
-                              className="p-1.5 rounded transition-colors"
+                              className="flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold transition-colors"
                               style={{ color: '#13181B' }}
                               onMouseEnter={(e) => e.currentTarget.style.opacity = '0.7'}
                               onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
@@ -649,35 +657,11 @@ export default function AdminPassageDetail() {
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ filter: 'brightness(0) saturate(100%)' }}>
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                               </svg>
+                              수정
                             </button>
                           )}
                           {currentUserId && (
-                            <button
-                              onClick={async () => {
-                                if (!confirm("정말 삭제하시겠습니까?")) return;
-                                
-                                const { error } = await supabase
-                                  .from("checkpoints")
-                                  .delete()
-                                  .eq("id", cp.id);
-                                
-                                if (error) {
-                                  alert("삭제 실패: " + error.message);
-                                } else {
-                                  alert("삭제되었습니다.");
-                                  window.location.reload();
-                                }
-                              }}
-                              className="p-1.5 rounded transition-colors"
-                              style={{ color: '#13181B' }}
-                              onMouseEnter={(e) => e.currentTarget.style.opacity = '0.7'}
-                              onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
-                              title="삭제"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ filter: 'brightness(0) saturate(100%)' }}>
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
+                            <CheckpointDeleteButton passageId={id} checkpoint={cp} onDeleted={handleCheckpointDeleted} />
                           )}
                         </div>
                       )}
@@ -729,6 +713,12 @@ export default function AdminPassageDetail() {
                   <div className="mb-4">
                     <p className="text-sm font-semibold mb-2" style={{ color: '#13181B' }}>하이라이트:</p>
                     <p className="text-base" style={{ color: '#13181B' }}>{selectedCheckpoint.highlighted_text}</p>
+                  </div>
+                )}
+                {currentUserId && (
+                  <div className="mt-4 flex justify-end">
+                    <CheckpointDeleteButton passageId={id} checkpoint={selectedCheckpoint}
+                      onDeleted={handleCheckpointDeleted} label="체크포인트 삭제" />
                   </div>
                 )}
               </div>
